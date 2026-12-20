@@ -7,7 +7,7 @@
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
 
     <PackageId>Fake4Dataverse.FakeItEasy</PackageId>
-    <Version>0.1.0</Version>
+    <Version>0.1.1</Version>
     <Authors>Fake4Dataverse Contributors</Authors>
     <Description>FakeItEasy integration helpers for Fake4Dataverse. Provides extension methods to bridge FakeOrganizationService with FakeItEasy-based test setups.</Description>
     <PackageTags>dataverse;dynamics365;testing;fake;fakeiteasy;xrm</PackageTags>

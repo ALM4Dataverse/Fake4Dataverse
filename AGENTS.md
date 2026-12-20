@@ -132,7 +132,7 @@ Options are environment-level only — no per-session override.
 - Matrix: `ubuntu-latest` × `windows-latest`
 - Triggers: push to `main`, version tags (`v*`), PRs to `main`
 - Steps: Restore → Build (Release) → Test → Pack & Publish (tag only)
-- NuGet package: published to nuget.org on version tags via Trusted Publishing (`NuGet/login@v1`, user `rnwood`); the pack job runs in the `nuget-publish` GitHub Environment, whose name must match the Environment value on the nuget.org Trusted Publishing policy
+- NuGet packages: the core `Fake4Dataverse` package, all companion adapters (`Fake4Dataverse.AwesomeAssertions`, `.FakeItEasy`, `.FluentAssertions`, `.Moq`, `.Shouldly`, `.Spkl`), and the `Fake4Dataverse.Tool` dotnet global tool are published to nuget.org on version tags (`v*`, matching the `<Version>` in each packable `.csproj`) via Trusted Publishing (`NuGet/login@v1`, user `rnwood`); the pack job runs in the `nuget-publish` GitHub Environment, whose name must match the Environment value on the nuget.org Trusted Publishing policy, and the policy's package prefix must cover all of these package IDs
 
 ---
 

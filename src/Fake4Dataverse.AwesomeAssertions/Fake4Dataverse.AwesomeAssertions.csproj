@@ -7,7 +7,7 @@
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
 
     <PackageId>Fake4Dataverse.AwesomeAssertions</PackageId>
-    <Version>0.1.0</Version>
+    <Version>0.1.1</Version>
     <Authors>Fake4Dataverse Contributors</Authors>
     <Description>AwesomeAssertions extensions for Fake4Dataverse. Provides custom assertions for verifying Dataverse operations in a fluent style.</Description>
     <PackageTags>dataverse;dynamics365;testing;fake;awesomeassertions;xrm</PackageTags>
