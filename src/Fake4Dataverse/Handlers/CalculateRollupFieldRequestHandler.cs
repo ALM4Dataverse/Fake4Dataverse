@@ -8,6 +8,11 @@ namespace Fake4Dataverse.Handlers
     /// Handles <see cref="CalculateRollupFieldRequest"/> by triggering rollup field calculation
     /// via the <see cref="CalculatedFieldManager"/>.
     /// </summary>
+    /// <remarks>
+    /// <para><strong>Fidelity:</strong> Partial</para>
+    /// <para>Triggers rollup recalculation via <see cref="CalculatedFieldManager"/>; only fields registered via <c>env.RegisterRollupField(...)</c> are recalculated. Real Dataverse recalculates system-managed rollup columns.</para>
+    /// <para><strong>Configuration:</strong> None — rollup fields must be explicitly registered on <see cref="FakeDataverseEnvironment"/>.</para>
+    /// </remarks>
     internal sealed class CalculateRollupFieldRequestHandler : IOrganizationRequestHandler
     {
         public bool CanHandle(OrganizationRequest request) =>

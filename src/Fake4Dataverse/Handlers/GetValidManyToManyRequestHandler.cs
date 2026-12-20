@@ -5,6 +5,17 @@ using Microsoft.Xrm.Sdk.Metadata;
 
 namespace Fake4Dataverse.Handlers
 {
+    /// <summary>
+    /// Handles <see cref="GetValidManyToManyRequest"/> — returns the set of entity names that can participate in N:N relationships.
+    /// </summary>
+    /// <remarks>
+    /// <para><strong>Fidelity:</strong> Partial</para>
+    /// <para>Returns all entity names currently registered in the metadata store. Real Dataverse excludes certain system entities from N:N relationships.</para>
+    /// <para><strong>Configuration:</strong></para>
+    /// <list type="bullet">
+    ///   <item><description><see cref="FakeOrganizationServiceOptions.ValidateWithMetadata"/> — when <see langword="false"/> (default), returns an empty collection (no entities registered).</description></item>
+    /// </list>
+    /// </remarks>
     internal sealed class GetValidManyToManyRequestHandler : IOrganizationRequestHandler
     {
         public bool CanHandle(OrganizationRequest request) =>

@@ -2,7 +2,7 @@
 
 An in-memory fake `IOrganizationService` and `IOrganizationServiceAsync2` for unit testing Dataverse / Dynamics 365 applications — no live connection required.
 
-[![Build & Test](https://github.com/nicknow/Fake4Dataverse/actions/workflows/build.yml/badge.svg)](https://github.com/nicknow/Fake4Dataverse/actions/workflows/build.yml)
+[![Build & Test](https://github.com/alm4dataverse/Fake4Dataverse/actions/workflows/build.yml/badge.svg)](https://github.com/alm4dataverse/Fake4Dataverse/actions/workflows/build.yml)
 [![NuGet](https://img.shields.io/nuget/v/Fake4Dataverse.svg)](https://www.nuget.org/packages/Fake4Dataverse)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
@@ -19,7 +19,7 @@ An in-memory fake `IOrganizationService` and `IOrganizationServiceAsync2` for un
 | **Metadata** | Entity/attribute metadata store, validation on Create/Update, auto-discovery |
 | **Security** | Security roles, privilege enforcement, record sharing (Grant/Modify/Revoke access) |
 | **Execute handlers** | WhoAmI, SetState, Assign, Upsert, FetchXml/QueryExpression conversion requests, ExecuteMultiple, ExecuteTransaction, and more |
-| **Concurrency** | Optimistic concurrency (`ConcurrencyBehavior.IfRowVersionMatches`), atomic transactions with undo-log rollback |
+| **Concurrency** | Optimistic concurrency (`ConcurrencyBehavior.IfRowVersionMatches`), atomic transactions with copy-on-write rollback |
 | **Calculated fields** | Calculated and rollup field definitions evaluated on Retrieve |
 | **Currency** | Exchange rates and auto-computed base currency amounts |
 | **Activity parties** | ActivityParty entity support for from/to/cc/bcc fields |
@@ -137,7 +137,61 @@ Install any adapter alongside the core package:
 dotnet add package Fake4Dataverse.AwesomeAssertions
 ```
 
+## Fake4Dataverse CLI Tool
+
+The `Fake4Dataverse.Tool` dotnet global tool exports real table metadata directly from a Dataverse environment to XML files. Those files can then be loaded in your tests to provide accurate, schema-validated metadata without manual coding.
+
+### Install
+
+```
+dotnet tool install --global Fake4Dataverse.Tool
+```
+
+### Export metadata by table name
+
+```
+fake4dataverse export-metadata \
+  --url https://org.crm.dynamics.com/ \
+  --tables account contact opportunity \
+  --output ./metadata
+```
+
+### Export metadata from a solution
+
+```
+fake4dataverse export-metadata \
+  --url https://org.crm.dynamics.com/ \
+  --solutions MySolution AnotherSolution \
+  --output ./metadata
+```
+
+You can combine `--tables` and `--solutions` freely.
+
+Authentication uses interactive login (browser sign-in / device code). A token cache is stored in `%LOCALAPPDATA%/Fake4Dataverse/` so subsequent runs do not prompt again.
+
+### Load exported files in your tests
+
+Each exported file is a DataContract-serialized `EntityMetadata` XML named `<logicalname>.xml`.
+Load one or all files in your test setup:
+
+```csharp
+var env = new FakeDataverseEnvironment();
+
+// Load a single table
+env.LoadMetadataFromXmlFile("metadata/account.xml");
+
+// Load all files in a folder
+foreach (var file in Directory.GetFiles("metadata", "*.xml"))
+    env.LoadMetadataFromXmlFile(file);
+```
+
+Any table whose metadata includes a `componentstate` attribute is automatically treated as solution-aware (records are staged as unpublished until published). No extra registration call is needed.
+
+See the [Metadata & Validation guide](docs/guides/metadata-validation.md) for full details.
+
 ## Documentation
+
+Published documentation is available at [alm4dataverse.github.io/fake4dataverse](https://alm4dataverse.github.io/fake4dataverse/stable/). The same guides are listed below in the repository.
 
 ### Guides
 

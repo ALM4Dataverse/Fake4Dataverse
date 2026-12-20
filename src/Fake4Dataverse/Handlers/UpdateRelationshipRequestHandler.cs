@@ -5,6 +5,14 @@ using Microsoft.Xrm.Sdk.Metadata;
 
 namespace Fake4Dataverse.Handlers
 {
+    /// <summary>
+    /// Handles <see cref="UpdateRelationshipRequest"/> by updating a 1:N or N:N relationship metadata definition in the in-memory metadata store.
+    /// </summary>
+    /// <remarks>
+    /// <para><strong>Fidelity:</strong> Partial</para>
+    /// <para>Replaces the stored relationship metadata. Cascade behavior changes take effect immediately for subsequent operations.</para>
+    /// <para><strong>Configuration:</strong> None — metadata update is unconditional.</para>
+    /// </remarks>
     internal sealed class UpdateRelationshipRequestHandler : IOrganizationRequestHandler
     {
         public bool CanHandle(OrganizationRequest request) =>

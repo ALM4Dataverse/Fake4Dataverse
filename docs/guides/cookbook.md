@@ -509,3 +509,407 @@ public void Pipeline_And_Security_WorkTogether()
 
 > For in-depth security configuration see the [Security & Access Control guide](security-access-control.md).
 > For full pipeline registration options see the [Pipeline & Plugin Testing guide](pipeline-plugin-testing.md).
+
+---
+
+## 18. Status Transition Enforcement
+
+Register valid transitions to make `SetStateRequest` enforce business rules:
+
+```csharp
+[Fact]
+public void SetState_EnforcesRegisteredTransitions()
+{
+    var env = new FakeDataverseEnvironment();
+
+    // Active(0/1) → Inactive(1/2)
+    env.RegisterStatusTransition("lead", 0, 1, 1, 2);
+    // Inactive(1/2) → Active(0/1)
+    env.RegisterStatusTransition("lead", 1, 2, 0, 1);
+
+    var service = env.CreateOrganizationService();
+    var id = service.Create(new Entity("lead") { ["subject"] = "Hot Lead" });
+
+    // Valid: deactivate
+    service.Execute(new SetStateRequest
+    {
+        EntityMoniker = new EntityReference("lead", id),
+        State  = new OptionSetValue(1),
+        Status = new OptionSetValue(2)
+    });
+
+    // Invalid: unknown combination — throws
+    Assert.Throws<FaultException<OrganizationServiceFault>>(() =>
+        service.Execute(new SetStateRequest
+        {
+            EntityMoniker = new EntityReference("lead", id),
+            State  = new OptionSetValue(0),
+            Status = new OptionSetValue(99)
+        }));
+}
+```
+
+---
+
+## 19. Qualifying a Lead
+
+`QualifyLeadRequest` converts a lead into contacts, accounts, and/or opportunities:
+
+```csharp
+[Fact]
+public void QualifyLead_CreatesContactAndOpportunity()
+{
+    var env = new FakeDataverseEnvironment();
+    var service = env.CreateOrganizationService();
+
+    var leadId = service.Create(new Entity("lead")
+    {
+        ["subject"]   = "Hot Lead",
+        ["firstname"] = "Alice",
+        ["lastname"]  = "Smith"
+    });
+
+    var response = (QualifyLeadResponse)service.Execute(new QualifyLeadRequest
+    {
+        LeadId              = new EntityReference("lead", leadId),
+        Status              = new OptionSetValue(3),    // Qualified
+        CreateContact       = true,
+        CreateOpportunity   = true,
+        CreateAccount       = false
+    });
+
+    Assert.Contains(response.CreatedEntities, e => e.LogicalName == "contact");
+    Assert.Contains(response.CreatedEntities, e => e.LogicalName == "opportunity");
+
+    // Lead is disqualified
+    var lead = service.Retrieve("lead", leadId, new ColumnSet("statecode"));
+    Assert.Equal(1 /* Disqualified */, lead.GetAttributeValue<OptionSetValue>("statecode").Value);
+}
+```
+
+---
+
+## 20. Win / Lose an Opportunity
+
+```csharp
+[Fact]
+public void WinOpportunity_SetsState()
+{
+    var env = new FakeDataverseEnvironment();
+    var service = env.CreateOrganizationService();
+
+    var oppId = service.Create(new Entity("opportunity") { ["name"] = "Deal" });
+
+    // Create a close activity (required by WinOpportunityRequest)
+    var closeId = service.Create(new Entity("opportunityclose")
+    {
+        ["opportunityid"] = new EntityReference("opportunity", oppId),
+        ["subject"]       = "Close"
+    });
+
+    service.Execute(new WinOpportunityRequest
+    {
+        OpportunityClose = new Entity("opportunityclose", closeId),
+        Status           = new OptionSetValue(3) // Won
+    });
+
+    var opp = service.Retrieve("opportunity", oppId, new ColumnSet("statecode", "statuscode"));
+    Assert.Equal(1 /* Won */, opp.GetAttributeValue<OptionSetValue>("statecode").Value);
+}
+```
+
+---
+
+## 21. Queue Operations
+
+Add and remove records from queues, and pick/release work items:
+
+```csharp
+[Fact]
+public void Queue_AddPickAndRelease()
+{
+    var env = new FakeDataverseEnvironment();
+    var service = env.CreateOrganizationService();
+
+    var queueId = service.Create(new Entity("queue") { ["name"] = "Support" });
+    var caseId  = service.Create(new Entity("incident") { ["title"] = "Issue #1" });
+
+    // Add to queue — creates a queueitem record
+    var addResponse = (AddToQueueResponse)service.Execute(new AddToQueueRequest
+    {
+        DestinationQueueId = queueId,
+        Target             = new EntityReference("incident", caseId)
+    });
+
+    Guid queueItemId = addResponse.QueueItemId;
+
+    // Pick the item (assign to user)
+    service.Execute(new PickFromQueueRequest
+    {
+        QueueItemId           = queueItemId,
+        WorkerId              = service.CallerId,
+        RemoveQueueItem       = false
+    });
+
+    // Release back to queue
+    service.Execute(new ReleaseToQueueRequest { QueueItemId = queueItemId });
+
+    // Remove from queue
+    service.Execute(new RemoveFromQueueRequest { QueueItemId = queueItemId });
+}
+```
+
+---
+
+## 22. Send an Email
+
+`SendEmailRequest` marks an email entity as sent:
+
+```csharp
+[Fact]
+public void SendEmail_SetsStateToClosed()
+{
+    var env = new FakeDataverseEnvironment();
+    var service = env.CreateOrganizationService();
+
+    var emailId = service.Create(new Entity("email")
+    {
+        ["subject"] = "Hello",
+        ["statecode"]  = new OptionSetValue(0)
+    });
+
+    service.Execute(new SendEmailRequest
+    {
+        EmailId             = emailId,
+        IssueSend           = true,
+        TrackingToken       = string.Empty
+    });
+
+    var email = service.Retrieve("email", emailId, new ColumnSet("statecode", "statuscode"));
+    // Sent: statecode=1, statuscode=3
+    Assert.Equal(1, email.GetAttributeValue<OptionSetValue>("statecode").Value);
+}
+```
+
+---
+
+## 23. Email Merge from Template
+
+`InstantiateTemplateRequest` produces an email entity pre-populated from a template, substituting
+`{!entity:attribute;}` tokens with values from a target record:
+
+```csharp
+[Fact]
+public void InstantiateTemplate_SubstitutesValues()
+{
+    var env = new FakeDataverseEnvironment();
+    var service = env.CreateOrganizationService();
+
+    var accountId = service.Create(new Entity("account") { ["name"] = "Contoso" });
+    var templateId = service.Create(new Entity("template")
+    {
+        ["title"]    = "Welcome",
+        ["subject"]  = "Hello {!account:name;}",
+        ["body"]     = "Dear {!account:name;}, welcome!"
+    });
+
+    var response = (InstantiateTemplateResponse)service.Execute(
+        new InstantiateTemplateRequest
+        {
+            TemplateId     = templateId,
+            ObjectType     = "account",
+            ObjectId       = accountId
+        });
+
+    var email = response.EntityCollection.Entities[0];
+    Assert.Equal("Hello Contoso", email["subject"]);
+    Assert.Equal("Dear Contoso, welcome!", email["body"]);
+}
+```
+
+---
+
+## 24. Initialize a New Record from an Existing One
+
+`InitializeFromRequest` copies nominated attributes from a source record to a new unsaved
+entity, stripping system fields:
+
+```csharp
+[Fact]
+public void InitializeFrom_CopiesSelectedAttributes()
+{
+    var env = new FakeDataverseEnvironment();
+    var service = env.CreateOrganizationService();
+
+    var sourceId = service.Create(new Entity("quote")
+    {
+        ["name"]       = "Q-001",
+        ["description"] = "Original quote"
+    });
+
+    var response = (InitializeFromResponse)service.Execute(new InitializeFromRequest
+    {
+        EntityMoniker  = new EntityReference("quote", sourceId),
+        TargetEntityName = "quote",
+        TargetFieldType  = TargetFieldType.All
+    });
+
+    var newRecord = response.Entity;
+
+    // System fields are stripped — record has a new ID but is not yet saved
+    Assert.NotEqual(Guid.Empty, newRecord.Id);
+    Assert.NotEqual(sourceId, newRecord.Id);
+    Assert.False(newRecord.Contains("createdon"));
+
+    // User-specified attributes are copied
+    Assert.Equal("Q-001",             newRecord["name"]);
+    Assert.Equal("Original quote",    newRecord["description"]);
+
+    // Save the new record
+    var newId = service.Create(newRecord);
+    Assert.NotEqual(Guid.Empty, newId);
+}
+```
+
+---
+
+## 25. Auto-Number Fields
+
+Seed an auto-number starting value and assert generated numbers increment correctly:
+
+```csharp
+[Fact]
+public void AutoNumber_IncrementsFromSeed()
+{
+    var env = new FakeDataverseEnvironment();
+    var service = env.CreateOrganizationService();
+
+    // Set the seed for account.accountnumber
+    service.Execute(new SetAutoNumberSeedRequest
+    {
+        EntityName     = "account",
+        AttributeName  = "accountnumber",
+        Value          = 1000
+    });
+
+    // Read back the current seed
+    var seedResponse = (GetAutoNumberSeedResponse)service.Execute(
+        new GetAutoNumberSeedRequest
+        {
+            EntityName     = "account",
+            AttributeName  = "accountnumber"
+        });
+    Assert.Equal(1000L, seedResponse.AutoNumberSeedValue);
+
+    // Get the next value — advances the counter
+    var nextResponse = (GetNextAutoNumberValueResponse)service.Execute(
+        new GetNextAutoNumberValueRequest
+        {
+            EntityName     = "account",
+            AttributeName  = "accountnumber"
+        });
+    Assert.Equal("1000", nextResponse.AutoNumberValue); // or the format configured
+
+    // Counter has incremented
+    var nextResponse2 = (GetNextAutoNumberValueResponse)service.Execute(
+        new GetNextAutoNumberValueRequest
+        {
+            EntityName    = "account",
+            AttributeName = "accountnumber"
+        });
+    Assert.NotEqual(nextResponse.AutoNumberValue, nextResponse2.AutoNumberValue);
+}
+```
+
+---
+
+## 26. Merging Records
+
+`MergeRequest` copies `UpdateContent` attributes onto the master record and deactivates the
+subordinate:
+
+```csharp
+[Fact]
+public void Merge_CopiesAttributesAndDeactivatesSubordinate()
+{
+    var env = new FakeDataverseEnvironment();
+    var service = env.CreateOrganizationService();
+
+    var masterId = service.Create(new Entity("account") { ["name"] = "Master Co" });
+    var subId    = service.Create(new Entity("account") { ["name"] = "Sub Co", ["telephone1"] = "555-0100" });
+
+    // Merge subId into masterId; supply attributes to copy onto master
+    var updateContent = new Entity("account")
+    {
+        ["telephone1"] = "555-0200"
+    };
+
+    service.Execute(new MergeRequest
+    {
+        Target         = new EntityReference("account", masterId),
+        SubordinateId  = subId,
+        UpdateContent  = updateContent,
+        PerformParentingChecks = false
+    });
+
+    // Master has the merged attribute
+    var master = service.Retrieve("account", masterId, new ColumnSet("telephone1"));
+    Assert.Equal("555-0200", master["telephone1"]);
+
+    // Subordinate is deactivated
+    var sub = service.Retrieve("account", subId, new ColumnSet("statecode"));
+    Assert.Equal(1, sub.GetAttributeValue<OptionSetValue>("statecode").Value);
+}
+```
+
+---
+
+## 27. Solution-Aware Publish Workflow
+
+Register entity types as solution-aware and test the draft → publish lifecycle:
+
+```csharp
+[Fact]
+public void PublishXml_PromotesDraftToPublished()
+{
+    var env = new FakeDataverseEnvironment();
+    env.RegisterSolutionAwareEntity("webresource");
+    var service = env.CreateOrganizationService();
+
+    // Create goes to unpublished store
+    var id = service.Create(new Entity("webresource")
+    {
+        ["name"]    = "new_script.js",
+        ["content"] = "v1"
+    });
+
+    // Normal Retrieve throws — record is not yet published
+    Assert.Throws<FaultException<OrganizationServiceFault>>(
+        () => service.Retrieve("webresource", id, new ColumnSet(true)));
+
+    // Read draft via unpublished request
+    var draft = ((RetrieveUnpublishedResponse)service.Execute(
+        new RetrieveUnpublishedRequest
+        {
+            Target    = new EntityReference("webresource", id),
+            ColumnSet = new ColumnSet("content", "componentstate")
+        })).Entity;
+    Assert.Equal("v1", draft["content"]);
+    Assert.Equal(1, draft.GetAttributeValue<OptionSetValue>("componentstate").Value);
+
+    // Publish — promotes to main store
+    service.Execute(new PublishXmlRequest
+    {
+        ParameterXml = "<importexportxml><webresources><webresource>" +
+                       $"{{{id}}}" +
+                       "</webresource></webresources></importexportxml>"
+    });
+
+    // Normal Retrieve now works
+    var published = service.Retrieve("webresource", id, new ColumnSet("content", "componentstate"));
+    Assert.Equal("v1", published["content"]);
+    Assert.Equal(0, published.GetAttributeValue<OptionSetValue>("componentstate").Value);
+}
+```
+
+See the [Solution-Aware Entities guide](solution-aware-entities.md) for the full workflow.

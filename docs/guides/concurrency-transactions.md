@@ -156,15 +156,15 @@ Assert.Single(all.Entities);
 
 ### How Rollback Works
 
-Fake4Dataverse uses an **undo log** rather than full environment snapshots. During a transaction, every Create, Update, and Delete operation records its inverse:
+Fake4Dataverse uses a **copy-on-write (CoW) strategy** rather than full environment snapshots or undo logs. When a transaction begins, a `TransactionCopyOnWriteState` is attached to the store. All writes during the transaction are staged in this CoW state; the shared store is only mutated when the transaction commits.
 
-| Operation | Undo Action |
-|-----------|-------------|
-| Create | Delete the created record |
-| Update | Restore the record's pre-update state |
-| Delete | Re-insert the deleted record |
+| Operation | On Commit | On Rollback |
+|-----------|-----------|-------------|
+| Create | Record written to shared store | Staged record discarded |
+| Update | Updated record written to shared store | Staged update discarded |
+| Delete | Record removed from shared store | Staged deletion discarded |
 
-On failure, the undo log is replayed in reverse order. This approach is **concurrency-safe**: rolling back one transaction only undoes that transaction's changes, leaving concurrent transactions' writes intact.
+On failure, the staged CoW state is simply discarded — no inverse operations are needed. This approach is **concurrency-safe**: rolling back one transaction only discards that transaction's staged changes, leaving the shared store untouched.
 
 ### Nesting Rules
 
@@ -217,7 +217,7 @@ In real Dataverse, every top-level operation (`Create`, `Update`, `Delete`) runs
 1. **PreValidation** — runs *outside* the transaction
 2. **PreOperation** → **Core operation** → **PostOperation** — run *inside* the transaction
 
-If a **PostOperation** plugin throws an exception, the entire core mutation is rolled back — the record is restored to its state before the operation began. Fake4Dataverse replicates this behavior using the same undo-log mechanism used by `ExecuteTransactionRequest`.
+If a **PostOperation** plugin throws an exception, the entire core mutation is rolled back — the record is restored to its state before the operation began. Fake4Dataverse replicates this behavior using the same copy-on-write mechanism used by `ExecuteTransactionRequest`.
 
 ```csharp
 var env = new FakeDataverseEnvironment();
@@ -244,7 +244,7 @@ This also applies to `Create` (the entity is removed on rollback) and `Delete` (
 
 ### Nested Transactions
 
-When an operation runs inside an `ExecuteTransactionRequest`, the implicit transaction scope detects the outer transaction and reuses it — no nested undo log is created. A failure still propagates to the outer transaction which handles rollback of all operations in the batch.
+When an operation runs inside an `ExecuteTransactionRequest`, the implicit transaction scope detects the outer transaction and reuses it — no nested CoW transaction state is created. A failure still propagates to the outer transaction which handles rollback of all operations in the batch.
 
 ## Version Numbers
 
@@ -270,9 +270,9 @@ The `Strict` preset includes version numbering. The `Lenient` preset disables it
 | Feature | Real Dataverse | Fake4Dataverse |
 |---------|---------------|----------------|
 | Optimistic concurrency (`IfRowVersionMatches`) | SQL-level row version check | In-memory version check |
-| Transaction rollback | SQL transaction rollback | Undo log replay |
-| Implicit transaction on CRUD | SQL transaction wrapping pipeline | Undo log wrapping pipeline |
-| Concurrent transaction isolation | SQL Server locking | Undo log per-transaction |
+| Transaction rollback | SQL transaction rollback | CoW state discard |
+| Implicit transaction on CRUD | SQL transaction wrapping pipeline | CoW transaction wrapping pipeline |
+| Concurrent transaction isolation | SQL Server locking | CoW state per-transaction |
 | Version number generation | SQL row version | `Interlocked.Increment` |
 | Version numbers on rollback | Not reclaimed | Not reclaimed |
 | `ExecuteTransaction` nesting validation | Enforced | Enforced |

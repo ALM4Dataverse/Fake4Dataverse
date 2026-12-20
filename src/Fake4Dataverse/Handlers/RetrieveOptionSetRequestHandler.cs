@@ -8,8 +8,13 @@ using Microsoft.Xrm.Sdk.Metadata;
 namespace Fake4Dataverse.Handlers
 {
     /// <summary>
-    /// Handles RetrieveOptionSet requests by returning global option set metadata from the store.
+    /// Handles <see cref="RetrieveOptionSetRequest"/> by returning global option set metadata from the store.
     /// </summary>
+    /// <remarks>
+    /// <para><strong>Fidelity:</strong> Partial</para>
+    /// <para>Returns the <c>OptionSetMetadata</c> registered via <c>env.RegisterGlobalOptionSet(...)</c> or <c>CreateOptionSetRequest</c>. Throws <c>FaultException</c> if not registered. System option sets are not pre-populated.</para>
+    /// <para><strong>Configuration:</strong> None — returns whatever is in the in-memory metadata store.</para>
+    /// </remarks>
     internal sealed class RetrieveOptionSetRequestHandler : IOrganizationRequestHandler
     {
         public bool CanHandle(OrganizationRequest request) =>

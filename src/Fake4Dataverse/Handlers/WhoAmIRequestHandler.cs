@@ -10,7 +10,12 @@ namespace Fake4Dataverse.Handlers
     /// When the <see cref="UserId"/>, <see cref="OrganizationId"/>, or <see cref="BusinessUnitId"/>
     /// properties are explicitly set, those values take precedence over the session defaults.
     /// </summary>
-    public sealed class WhoAmIRequestHandler : IOrganizationRequestHandler
+    /// <remarks>
+    /// <para><strong>Fidelity:</strong> Full</para>
+    /// <para>Returns <c>UserId</c>, <c>OrganizationId</c>, and <c>BusinessUnitId</c> sourced from the current session or the handler's override properties.</para>
+    /// <para><strong>Configuration:</strong> None — reads directly from the <see cref="FakeOrganizationService"/> session properties.</para>
+    /// </remarks>
+    internal sealed class WhoAmIRequestHandler : IOrganizationRequestHandler
     {
         /// <summary>
         /// Explicitly configured user id. When <c>null</c>, the value is read from the calling

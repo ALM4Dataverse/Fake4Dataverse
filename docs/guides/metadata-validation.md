@@ -8,6 +8,72 @@ Fake4Dataverse can optionally validate Create and Update operations against regi
 - Enable validation with the `ValidateWithMetadata` option or the `Strict` preset.
 - All metadata lives in `env.MetadataStore`, an `InMemoryMetadataStore`.
 - **Auto-discovery mode** (`AutoDiscoverMetadata = true`) infers attribute types from entity data on the first Create.
+- **XML loading** — export real metadata from a live environment with the CLI tool and load the files in your tests.
+
+## Loading Real Metadata from XML Files
+
+The fastest way to get accurate table metadata is to export it from a real Dataverse environment using the `Fake4Dataverse.Tool` CLI tool and then load the resulting files in your test setup.
+
+### Step 1 — Export metadata
+
+Install the tool (once):
+
+```
+dotnet tool install --global Fake4Dataverse.Tool
+```
+
+Export one or more tables by name:
+
+```
+fake4dataverse export-metadata \
+  --url https://org.crm.dynamics.com/ \
+  --tables account contact \
+  --output ./TestMetadata
+```
+
+Export all tables from a solution:
+
+```
+fake4dataverse export-metadata \
+  --url https://org.crm.dynamics.com/ \
+  --solutions MySolution \
+  --output ./TestMetadata
+```
+
+Authentication uses interactive browser sign-in. A token cache is stored in
+`%LOCALAPPDATA%/Fake4Dataverse/` so subsequent runs do not prompt again.
+
+Each exported file is a DataContract-serialized `EntityMetadata` XML named
+`<logicalname>.xml` (e.g. `account.xml`, `contact.xml`).
+
+### Step 2 — Load in tests
+
+```csharp
+var env = new FakeDataverseEnvironment(new FakeOrganizationServiceOptions
+{
+    ValidateWithMetadata = true,
+});
+
+// Load a single table
+env.LoadMetadataFromXmlFile("TestMetadata/account.xml");
+
+// Or load all files in a folder
+foreach (var file in Directory.GetFiles("TestMetadata", "*.xml"))
+    env.LoadMetadataFromXmlFile(file);
+
+var service = env.CreateOrganizationService();
+```
+
+You can also load from an XML string (e.g. embedded resource):
+
+```csharp
+var xml = File.ReadAllText("TestMetadata/contact.xml");
+env.LoadMetadataFromXml(xml);
+```
+
+### Solution-aware tables
+
+If a table's exported metadata includes a `componentstate` attribute (standard for solution-aware tables such as web resources, saved queries, etc.) it is **automatically registered as solution-aware** — no extra call to `RegisterSolutionAwareEntity` is needed. Records created or updated for such tables are staged as unpublished until published via `PublishXmlRequest` or `PublishAllXmlRequest`.
 
 ## Enabling Validation
 

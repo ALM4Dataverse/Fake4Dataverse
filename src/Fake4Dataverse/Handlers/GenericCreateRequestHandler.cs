@@ -3,6 +3,14 @@ using Microsoft.Xrm.Sdk.Messages;
 
 namespace Fake4Dataverse.Handlers
 {
+    /// <summary>
+    /// Fallback handler for untyped <see cref="OrganizationRequest"/> instances whose <see cref="OrganizationRequest.RequestName"/> is <c>"Create"</c> but which are not strongly typed as <see cref="CreateRequest"/>. Delegates to <see cref="IOrganizationService.Create"/>.
+    /// </summary>
+    /// <remarks>
+    /// <para><strong>Fidelity:</strong> Full</para>
+    /// <para>Delegates to the service layer; all configured behaviors apply.</para>
+    /// <para><strong>Configuration:</strong> All <see cref="FakeOrganizationServiceOptions"/> flags apply as they do for <see cref="CreateRequest"/>.</para>
+    /// </remarks>
     internal sealed class GenericCreateRequestHandler : IOrganizationRequestHandler
     {
         public bool CanHandle(OrganizationRequest request) =>

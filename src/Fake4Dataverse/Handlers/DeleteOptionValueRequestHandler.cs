@@ -5,6 +5,14 @@ using Microsoft.Xrm.Sdk.Messages;
 
 namespace Fake4Dataverse.Handlers
 {
+    /// <summary>
+    /// Handles <see cref="DeleteOptionValueRequest"/> — removes a specific option value from a global option set in the in-memory metadata store.
+    /// </summary>
+    /// <remarks>
+    /// <para><strong>Fidelity:</strong> Partial</para>
+    /// <para>Removes the option from the metadata; existing records with that option value set are unaffected.</para>
+    /// <para><strong>Configuration:</strong> None — metadata update is unconditional.</para>
+    /// </remarks>
     internal sealed class DeleteOptionValueRequestHandler : IOrganizationRequestHandler
     {
         public bool CanHandle(OrganizationRequest request) =>

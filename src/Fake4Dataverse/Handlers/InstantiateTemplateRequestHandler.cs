@@ -1,12 +1,21 @@
 using System;
+using Microsoft.Crm.Sdk.Messages;
 using Microsoft.Xrm.Sdk;
-using Microsoft.Xrm.Sdk.Query;
 
 namespace Fake4Dataverse.Handlers
 {
     /// <summary>
     /// Handles InstantiateTemplate requests by creating an email entity based on a template.
     /// </summary>
+    /// <remarks>
+    /// <para><strong>Fidelity:</strong> Full</para>
+    /// <para>Creates an <c>email</c> entity pre-populated from the template and performs token substitution for common <c>{!entity:attribute;}</c> placeholders against the regarding record.</para>
+    /// <para><strong>Configuration:</strong></para>
+    /// <list type="bullet">
+    ///   <item><description><see cref="FakeOrganizationServiceOptions.AutoSetTimestamps"/> — applies to the created email entity.</description></item>
+    ///   <item><description><see cref="FakeOrganizationServiceOptions.AutoSetOwner"/> — applies to the created email entity.</description></item>
+    /// </list>
+    /// </remarks>
     internal sealed class InstantiateTemplateRequestHandler : IOrganizationRequestHandler
     {
         public bool CanHandle(OrganizationRequest request) =>
@@ -14,25 +23,21 @@ namespace Fake4Dataverse.Handlers
 
         public OrganizationResponse Handle(OrganizationRequest request, IOrganizationService service)
         {
-            var templateId = (Guid)request["TemplateId"];
-            var objectId = (Guid)request["ObjectId"];
-            var objectType = request.Parameters.ContainsKey("ObjectType") ? (string)request["ObjectType"] : "email";
-
-            // Try to retrieve the template
-            Entity? template = null;
-            try { template = service.Retrieve("template", templateId, new ColumnSet(true)); }
-            catch { /* template doesn't exist, use defaults */ }
-
-            // Create an email entity based on template
-            var email = new Entity("email");
-            email["subject"] = template?.GetAttributeValue<string>("subject") ?? "Template Email";
-            email["description"] = template?.GetAttributeValue<string>("body") ?? "";
-            email["regardingobjectid"] = new EntityReference(objectType, objectId);
+            var instantiateRequest = OrganizationRequestTypeAdapter.AsTyped<InstantiateTemplateRequest>(request);
+            var email = TemplateEmailHelper.BuildEmailFromTemplate(
+                service,
+                instantiateRequest.TemplateId,
+                instantiateRequest.ObjectType,
+                instantiateRequest.ObjectId,
+                null,
+                null,
+                null,
+                null);
 
             var collection = new EntityCollection();
             collection.Entities.Add(email);
 
-            var response = new OrganizationResponse { ResponseName = "InstantiateTemplate" };
+            var response = new InstantiateTemplateResponse();
             response["EntityCollection"] = collection;
             return response;
         }

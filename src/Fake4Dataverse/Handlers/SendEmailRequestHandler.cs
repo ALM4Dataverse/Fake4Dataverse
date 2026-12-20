@@ -7,6 +7,14 @@ namespace Fake4Dataverse.Handlers
     /// Handles <see cref="SendEmailRequest"/> by marking the email entity as sent.
     /// The email entity is updated with <c>statecode = 1</c> (Completed) and <c>statuscode = 3</c> (Sent).
     /// </summary>
+    /// <remarks>
+    /// <para><strong>Fidelity:</strong> Full</para>
+    /// <para>Marks the email activity as sent by setting <c>statecode=1</c> (Completed) and <c>statuscode=3</c> (Sent). Does not actually send any email.</para>
+    /// <para><strong>Configuration:</strong></para>
+    /// <list type="bullet">
+    ///   <item><description><see cref="FakeOrganizationServiceOptions.AutoSetStateCode"/> — state/status update applies when <see langword="true"/> (default).</description></item>
+    /// </list>
+    /// </remarks>
     internal sealed class SendEmailRequestHandler : IOrganizationRequestHandler
     {
         public bool CanHandle(OrganizationRequest request) =>

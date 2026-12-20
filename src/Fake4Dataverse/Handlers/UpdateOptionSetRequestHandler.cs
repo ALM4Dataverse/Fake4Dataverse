@@ -5,6 +5,14 @@ using Microsoft.Xrm.Sdk.Metadata;
 
 namespace Fake4Dataverse.Handlers
 {
+    /// <summary>
+    /// Handles <see cref="UpdateOptionSetRequest"/> by updating a global option set metadata definition in the in-memory metadata store.
+    /// </summary>
+    /// <remarks>
+    /// <para><strong>Fidelity:</strong> Partial</para>
+    /// <para>Replaces the stored option set metadata. Does not validate backward-compatibility with existing records that reference the option set.</para>
+    /// <para><strong>Configuration:</strong> None — metadata update is unconditional.</para>
+    /// </remarks>
     internal sealed class UpdateOptionSetRequestHandler : IOrganizationRequestHandler
     {
         public bool CanHandle(OrganizationRequest request) =>

@@ -290,14 +290,31 @@ namespace Fake4Dataverse
 
         private static List<Entity> DeduplicateEntities(List<Entity> entities)
         {
-            var seen = new HashSet<Guid>();
+            var seen = new HashSet<string>(StringComparer.Ordinal);
             var result = new List<Entity>();
             foreach (var e in entities)
             {
-                if (seen.Add(e.Id))
+                var key = BuildDistinctKey(e);
+                if (seen.Add(key))
                     result.Add(e);
             }
             return result;
+        }
+
+        private static string BuildDistinctKey(Entity entity)
+        {
+            // Build a composite key from all attribute values (including aliased)
+            // to support DISTINCT with linked entity results
+            var parts = new List<string>();
+            foreach (var attr in entity.Attributes.OrderBy(a => a.Key, StringComparer.OrdinalIgnoreCase))
+            {
+                var val = attr.Value;
+                if (val is AliasedValue av)
+                    val = av.Value;
+                val = Normalize(val);
+                parts.Add($"{attr.Key}={val}");
+            }
+            return string.Join("|", parts);
         }
 
         private static object? Normalize(object? value)
@@ -689,14 +706,14 @@ namespace Fake4Dataverse
                 if (ordered == null)
                 {
                     ordered = order.OrderType == OrderType.Ascending
-                        ? entities.OrderBy(e => e.Contains(order.AttributeName) ? e[order.AttributeName] as IComparable : null)
-                        : entities.OrderByDescending(e => e.Contains(order.AttributeName) ? e[order.AttributeName] as IComparable : null);
+                        ? entities.OrderBy(e => e.Contains(order.AttributeName) ? Normalize(e[order.AttributeName]) as IComparable : null)
+                        : entities.OrderByDescending(e => e.Contains(order.AttributeName) ? Normalize(e[order.AttributeName]) as IComparable : null);
                 }
                 else
                 {
                     ordered = order.OrderType == OrderType.Ascending
-                        ? ordered.ThenBy(e => e.Contains(order.AttributeName) ? e[order.AttributeName] as IComparable : null)
-                        : ordered.ThenByDescending(e => e.Contains(order.AttributeName) ? e[order.AttributeName] as IComparable : null);
+                        ? ordered.ThenBy(e => e.Contains(order.AttributeName) ? Normalize(e[order.AttributeName]) as IComparable : null)
+                        : ordered.ThenByDescending(e => e.Contains(order.AttributeName) ? Normalize(e[order.AttributeName]) as IComparable : null);
                 }
             }
 

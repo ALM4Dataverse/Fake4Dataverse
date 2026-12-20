@@ -4,8 +4,13 @@ using Microsoft.Xrm.Sdk;
 namespace Fake4Dataverse.Handlers
 {
     /// <summary>
-    /// Handles the UpdateMultiple request by updating each entity in the Targets collection.
+    /// Handles the <c>UpdateMultipleRequest</c> by updating each entity in the <c>Targets</c> collection.
     /// </summary>
+    /// <remarks>
+    /// <para><strong>Fidelity:</strong> Full</para>
+    /// <para>Iterates <c>Targets</c> and calls <c>service.Update(entity)</c> for each; pipeline hooks and all auto-set behaviors fire per record identical to individual <c>UpdateRequest</c> calls.</para>
+    /// <para><strong>Configuration:</strong> All options apply per record, identical to <c>UpdateRequest</c> processing.</para>
+    /// </remarks>
     internal sealed class UpdateMultipleRequestHandler : IOrganizationRequestHandler
     {
         public bool CanHandle(OrganizationRequest request) =>

@@ -54,6 +54,7 @@ void SeedFromCsv(string csv)
 ```csharp
 void SetBinaryAttribute(string entityName, Guid entityId, string attributeName, byte[] data)
 byte[]? GetBinaryAttribute(string entityName, Guid entityId, string attributeName)
+bool RemoveBinaryAttribute(string entityName, Guid entityId, string attributeName)  // true if removed
 ```
 
 ### Snapshot / Scope
@@ -98,8 +99,20 @@ void AddIndex(string entityName, string attributeName)
 ### Reset
 
 ```csharp
-void Reset()
+void Reset()   // clears all entity data and binary data; does not clear metadata, pipeline, or security
 ```
+
+### Solution-Aware Entities
+
+```csharp
+void RegisterSolutionAwareEntity(string entityName)
+bool IsSolutionAwareEntity(string entityName)
+```
+
+Solution-aware entities are staged in an unpublished store on `Create`/`Update` and are
+promoted to the main store by `PublishXmlRequest` or `PublishAllXmlRequest`. Normal
+`Retrieve` and `RetrieveMultiple` return only published records.
+See the [Solution-Aware Entities guide](../guides/solution-aware-entities.md).
 
 ---
 
@@ -143,6 +156,7 @@ Task DisassociateAsync(string entityName, Guid entityId, Relationship relationsh
 | `BusinessUnitId` | `Guid` | Simulated business unit |
 | `UseSystemContext` | `bool` | Bypass security checks |
 | `OperationLog` | `OperationLog` | Per-session recorded service calls for assertions |
+| `Environment` | `FakeDataverseEnvironment` | The environment that owns this session |
 
 ### Seeding
 
@@ -308,6 +322,9 @@ Guid? RequestId { get; }
 ## SecurityManager
 
 ```csharp
+// Error code constant
+const int PrivilegeDepthNotSatisfied  // 0x80040220 — thrown on privilege enforcement failures
+
 bool EnforceSecurityRoles { get; set; }
 
 // Role management
@@ -390,8 +407,8 @@ DateTime UtcNow { get; }
 // FakeClock
 FakeClock()                      // defaults to 2026-01-01 UTC
 FakeClock(DateTime utcNow)
-void Advance(TimeSpan duration)
-void Set(DateTime utcNow)
+void Advance(TimeSpan duration)  // relative forward step
+void Set(DateTime utcNow)        // jump to an absolute time, mutates in-place
 
 // SystemClock
 static readonly SystemClock Instance
@@ -482,15 +499,20 @@ Static factory for Dataverse-style `FaultException<OrganizationServiceFault>`.
 
 ```csharp
 // Error code constants
-const int ObjectDoesNotExist  // 0x80040217
-const int DuplicateRecord     // 0x80040237
-const int InvalidArgument     // 0x80040203
-const int Unspecified         // 0x80040216
+const int ObjectDoesNotExist             // 0x80040217
+const int DuplicateRecord                // 0x80040237
+const int InvalidArgument               // 0x80040203
+const int Unspecified                   // 0x80040216
+const int ConcurrencyVersionMismatch    // 0x80060882
+const int ConcurrencyVersionNotProvided // 0x80060883
+const int OptimisticConcurrencyNotEnabled // 0x80060893
 
 // Factory methods
 static FaultException<OrganizationServiceFault> EntityNotFound(string entityName, Guid id)
 static FaultException<OrganizationServiceFault> DuplicateId(string entityName, Guid id)
 static FaultException<OrganizationServiceFault> InvalidArgumentFault(string message)
+static FaultException<OrganizationServiceFault> ConcurrencyVersionMismatchFault(string entityName, Guid id)
+static FaultException<OrganizationServiceFault> ConcurrencyVersionNotProvidedFault()
 static FaultException<OrganizationServiceFault> Create(int errorCode, string message)
 ```
 

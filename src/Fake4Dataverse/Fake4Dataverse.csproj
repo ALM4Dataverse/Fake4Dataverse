@@ -15,8 +15,8 @@
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <PackageIcon>logo.png</PackageIcon>
-    <PackageProjectUrl>https://github.com/nicknow/Fake4Dataverse</PackageProjectUrl>
-    <RepositoryUrl>https://github.com/nicknow/Fake4Dataverse.git</RepositoryUrl>
+    <PackageProjectUrl>https://github.com/alm4dataverse/Fake4Dataverse</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/alm4dataverse/Fake4Dataverse.git</RepositoryUrl>
     <RepositoryType>git</RepositoryType>
     <Copyright>Copyright (c) Fake4Dataverse Contributors</Copyright>
 
@@ -26,6 +26,10 @@
     <IncludeSymbols>true</IncludeSymbols>
     <SymbolPackageFormat>snupkg</SymbolPackageFormat>
   </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Fake4Dataverse.Tests" />
+  </ItemGroup>
 
   <ItemGroup>
     <None Include="..\..\README.md" Pack="true" PackagePath="\" />

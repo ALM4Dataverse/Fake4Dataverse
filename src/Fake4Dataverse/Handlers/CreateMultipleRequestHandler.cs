@@ -6,6 +6,11 @@ namespace Fake4Dataverse.Handlers
     /// <summary>
     /// Handles the CreateMultiple request by creating each entity in the Targets collection.
     /// </summary>
+    /// <remarks>
+    /// <para><strong>Fidelity:</strong> Full</para>
+    /// <para>Iterates <c>Targets</c> and calls <c>service.Create(entity)</c> for each; pipeline hooks and all auto-set behaviors fire per record identical to individual <c>CreateRequest</c> calls.</para>
+    /// <para><strong>Configuration:</strong> All options apply per record, identical to <c>CreateRequest</c> processing.</para>
+    /// </remarks>
     internal sealed class CreateMultipleRequestHandler : IOrganizationRequestHandler
     {
         public bool CanHandle(OrganizationRequest request) =>

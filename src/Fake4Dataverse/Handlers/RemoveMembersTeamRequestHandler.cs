@@ -9,6 +9,11 @@ namespace Fake4Dataverse.Handlers
     /// <summary>
     /// Handles <see cref="RemoveMembersTeamRequest"/> by removing teammembership association records.
     /// </summary>
+    /// <remarks>
+    /// <para><strong>Fidelity:</strong> Partial</para>
+    /// <para>Removes all <c>teammembership</c> association records for the specified member IDs. Does not validate that the members are currently in the team.</para>
+    /// <para><strong>Configuration:</strong> None — behavior is unconditional.</para>
+    /// </remarks>
     internal sealed class RemoveMembersTeamRequestHandler : IOrganizationRequestHandler
     {
         public bool CanHandle(OrganizationRequest request) =>

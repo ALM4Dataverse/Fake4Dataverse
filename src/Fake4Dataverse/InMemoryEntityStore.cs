@@ -565,6 +565,17 @@ namespace Fake4Dataverse
                 case byte[] bytes:
                     return (byte[])bytes.Clone();
 
+                case Label label:
+                    var labelClone = new Label();
+                    if (label.UserLocalizedLabel != null)
+                        labelClone.UserLocalizedLabel = new LocalizedLabel(label.UserLocalizedLabel.Label, label.UserLocalizedLabel.LanguageCode);
+                    foreach (var ll in label.LocalizedLabels)
+                        labelClone.LocalizedLabels.Add(new LocalizedLabel(ll.Label, ll.LanguageCode));
+                    return labelClone;
+
+                case LocalizedLabel localizedLabel:
+                    return new LocalizedLabel(localizedLabel.Label, localizedLabel.LanguageCode);
+
                 case Array array when array.Rank == 1:
                     var elementType = array.GetType().GetElementType() ?? typeof(object);
                     var arrayClone = Array.CreateInstance(elementType, array.Length);
@@ -587,6 +598,13 @@ namespace Fake4Dataverse
             foreach (var fv in source.FormattedValues)
             {
                 clone.FormattedValues[fv.Key] = fv.Value;
+            }
+            if (source.KeyAttributes != null && source.KeyAttributes.Count > 0)
+            {
+                foreach (var ka in source.KeyAttributes)
+                {
+                    clone.KeyAttributes[ka.Key] = CloneAttributeValue(ka.Value);
+                }
             }
             return clone;
         }

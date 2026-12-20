@@ -6,6 +6,14 @@ using Microsoft.Xrm.Sdk.Metadata;
 
 namespace Fake4Dataverse.Handlers
 {
+    /// <summary>
+    /// Handles <see cref="CreateEntityKeyRequest"/> — registers an alternate key definition on an entity in the in-memory metadata store.
+    /// </summary>
+    /// <remarks>
+    /// <para><strong>Fidelity:</strong> Partial</para>
+    /// <para>Stores the <see cref="EntityKeyMetadata"/> for later retrieval and use in alternate-key CRUD. Does not validate uniqueness of existing data against the new key.</para>
+    /// <para><strong>Configuration:</strong> None — alternate key registration is unconditional.</para>
+    /// </remarks>
     internal sealed class CreateEntityKeyRequestHandler : IOrganizationRequestHandler
     {
         public bool CanHandle(OrganizationRequest request) =>

@@ -1328,6 +1328,9 @@ namespace Fake4Dataverse.Tests
                 new ExecuteAsyncRequest { Request = innerRequest });
 
             Assert.NotEqual(Guid.Empty, response.AsyncJobId);
+            var asyncOperation = service.Retrieve("asyncoperation", response.AsyncJobId, new Microsoft.Xrm.Sdk.Query.ColumnSet("name", "message"));
+            Assert.Equal("Execute Async", asyncOperation.GetAttributeValue<string>("name"));
+            Assert.Equal("Create", asyncOperation.GetAttributeValue<string>("message"));
 
             // Verify the inner request was actually executed
             var accounts = service.RetrieveMultiple(

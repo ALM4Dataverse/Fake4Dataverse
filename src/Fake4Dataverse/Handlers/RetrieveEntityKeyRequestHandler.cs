@@ -8,6 +8,14 @@ using Microsoft.Xrm.Sdk.Metadata;
 
 namespace Fake4Dataverse.Handlers
 {
+    /// <summary>
+    /// Handles <see cref="RetrieveEntityKeyRequest"/> by retrieving an alternate key metadata definition from the in-memory metadata store.
+    /// </summary>
+    /// <remarks>
+    /// <para><strong>Fidelity:</strong> Partial</para>
+    /// <para>Returns the <see cref="Microsoft.Xrm.Sdk.Metadata.EntityKeyMetadata"/> registered for the entity/key name combination. Throws <c>FaultException</c> if not registered.</para>
+    /// <para><strong>Configuration:</strong> None — returns whatever is in the in-memory metadata store.</para>
+    /// </remarks>
     internal sealed class RetrieveEntityKeyRequestHandler : IOrganizationRequestHandler
     {
         public bool CanHandle(OrganizationRequest request) =>

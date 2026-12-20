@@ -6,6 +6,14 @@ using Microsoft.Xrm.Sdk.Metadata;
 
 namespace Fake4Dataverse.Handlers
 {
+    /// <summary>
+    /// Handles <see cref="RetrieveMetadataChangesRequest"/> by retrieving metadata changes since a given client cache version token.
+    /// </summary>
+    /// <remarks>
+    /// <para><strong>Fidelity:</strong> Partial</para>
+    /// <para>Returns all currently registered entity metadata as <c>Created</c> changes regardless of the version token (treated as a full resync). The <c>ServerVersionStamp</c> is set from the metadata store's internal timestamp.</para>
+    /// <para><strong>Configuration:</strong> None — returns the full current metadata store contents on every call.</para>
+    /// </remarks>
     internal sealed class RetrieveMetadataChangesRequestHandler : IOrganizationRequestHandler
     {
         public bool CanHandle(OrganizationRequest request) =>

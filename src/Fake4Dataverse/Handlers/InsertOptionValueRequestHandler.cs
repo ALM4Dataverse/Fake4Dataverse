@@ -8,6 +8,11 @@ namespace Fake4Dataverse.Handlers
     /// <summary>
     /// Handles InsertOptionValue requests by adding an option to the global option set in the store.
     /// </summary>
+    /// <remarks>
+    /// <para><strong>Fidelity:</strong> Partial</para>
+    /// <para>Inserts the option (with a random value if not specified) into the global option set metadata. Does not validate for option value conflicts or enforce label uniqueness.</para>
+    /// <para><strong>Configuration:</strong> None — metadata update is unconditional.</para>
+    /// </remarks>
     internal sealed class InsertOptionValueRequestHandler : IOrganizationRequestHandler
     {
         public bool CanHandle(OrganizationRequest request) =>

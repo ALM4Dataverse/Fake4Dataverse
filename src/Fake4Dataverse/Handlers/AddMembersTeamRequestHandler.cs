@@ -7,6 +7,11 @@ namespace Fake4Dataverse.Handlers
     /// <summary>
     /// Handles <see cref="AddMembersTeamRequest"/> by creating teammembership association records.
     /// </summary>
+    /// <remarks>
+    /// <para><strong>Fidelity:</strong> Partial</para>
+    /// <para>Creates <c>teammembership</c> association records; does not validate team type (owner vs. access) or enforce duplicate membership rules.</para>
+    /// <para><strong>Configuration:</strong> None — behavior is unconditional.</para>
+    /// </remarks>
     internal sealed class AddMembersTeamRequestHandler : IOrganizationRequestHandler
     {
         public bool CanHandle(OrganizationRequest request) =>

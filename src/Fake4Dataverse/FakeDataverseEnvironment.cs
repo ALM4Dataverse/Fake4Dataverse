@@ -28,6 +28,7 @@ namespace Fake4Dataverse
             new Dictionary<string, List<StatusTransition>>(StringComparer.OrdinalIgnoreCase);
         private readonly Dictionary<string, (int StateCode, int StatusCode)> _defaultStatusCodes =
             new Dictionary<string, (int, int)>(StringComparer.OrdinalIgnoreCase);
+        private readonly UnpublishedRecordStore _unpublishedRecordStore = new UnpublishedRecordStore();
         private long _versionCounter;
 
         /// <summary>
@@ -90,6 +91,11 @@ namespace Fake4Dataverse
         /// Gets or sets the clock used for auto-generated timestamps.
         /// </summary>
         public IClock Clock { get; set; } = SystemClock.Instance;
+
+        /// <summary>
+        /// Gets the unpublished record store that manages draft copies of solution-aware entity records.
+        /// </summary>
+        internal UnpublishedRecordStore UnpublishedRecords => _unpublishedRecordStore;
 
         /// <summary>
         /// Gets or sets the organization ID.
@@ -262,10 +268,13 @@ namespace Fake4Dataverse
         /// <returns>An opaque snapshot token.</returns>
         public object TakeSnapshot()
         {
+            var unpublishedSnapshot = _unpublishedRecordStore.TakeSnapshot();
             return new Snapshot(
                 _store.TakeSnapshot(),
                 CloneBinaryStore(),
-                Interlocked.Read(ref _versionCounter));
+                Interlocked.Read(ref _versionCounter),
+                unpublishedSnapshot.StoreData,
+                unpublishedSnapshot.Entities);
         }
 
         /// <summary>
@@ -280,6 +289,7 @@ namespace Fake4Dataverse
             _store.RestoreSnapshot(s.EntityData);
             RestoreBinaryStore(s.BinaryData);
             Interlocked.Exchange(ref _versionCounter, s.VersionCounter);
+            _unpublishedRecordStore.RestoreSnapshot(s.UnpublishedEntityData, s.UnpublishedEntities);
         }
 
         /// <summary>
@@ -323,6 +333,7 @@ namespace Fake4Dataverse
         {
             _store.Clear();
             _binaryStore.Clear();
+            _unpublishedRecordStore.Clear();
         }
 
         // ── Clock ────────────────────────────────────────────────────────────
@@ -371,6 +382,18 @@ namespace Fake4Dataverse
             if (_binaryStore.TryGetValue((entityName, entityId, attributeName), out var data))
                 return (byte[])data.Clone();
             return null;
+        }
+
+        /// <summary>
+        /// Removes binary data (image or file) for a specific entity attribute.
+        /// </summary>
+        /// <param name="entityName">The logical name of the entity.</param>
+        /// <param name="entityId">The unique identifier of the entity record.</param>
+        /// <param name="attributeName">The logical name of the image/file attribute.</param>
+        /// <returns><c>true</c> if the binary data was removed; <c>false</c> if it did not exist.</returns>
+        public bool RemoveBinaryAttribute(string entityName, Guid entityId, string attributeName)
+        {
+            return _binaryStore.Remove((entityName, entityId, attributeName));
         }
 
         // ── File Upload Sessions (internal) ──────────────────────────────────
@@ -492,6 +515,74 @@ namespace Fake4Dataverse
             HandlerRegistry.Register(new Handlers.CustomApiRequestHandler(requestName, handler));
         }
 
+        // ── Solution-Aware Entity Registration ──────────────────────────────
+
+        /// <summary>
+        /// Registers an entity type as solution-aware. Solution-aware entities have a
+        /// <c>componentstate</c> column; created and updated records are staged in the
+        /// unpublished store until published via <c>PublishXmlRequest</c> or <c>PublishAllXmlRequest</c>.
+        /// Normal <c>Retrieve</c> and <c>RetrieveMultiple</c> return only published records;
+        /// <c>RetrieveUnpublishedRequest</c> and <c>RetrieveUnpublishedMultipleRequest</c> return
+        /// only unpublished records. <c>Delete</c> removes from both stores.
+        /// </summary>
+        /// <param name="entityName">The logical name of the entity.</param>
+        public void RegisterSolutionAwareEntity(string entityName)
+        {
+            _unpublishedRecordStore.RegisterSolutionAwareEntity(entityName);
+        }
+
+        /// <summary>
+        /// Returns <c>true</c> if the specified entity type is solution-aware. An entity is
+        /// solution-aware when it has been explicitly registered via
+        /// <see cref="RegisterSolutionAwareEntity"/> or when its registered metadata contains a
+        /// <c>componentstate</c> attribute (which is the standard column for solution-aware tables).
+        /// </summary>
+        /// <param name="entityName">The logical name of the entity.</param>
+        /// <returns><c>true</c> if the entity is solution-aware; otherwise, <c>false</c>.</returns>
+        public bool IsSolutionAwareEntity(string entityName)
+        {
+            if (_unpublishedRecordStore.IsSolutionAware(entityName))
+                return true;
+
+            var meta = MetadataStore.GetEntityMetadataInfo(entityName);
+            return meta != null && meta.Attributes.ContainsKey("componentstate");
+        }
+
+        // ── Metadata XML Loading ─────────────────────────────────────────────
+
+        /// <summary>
+        /// Loads entity metadata from a DataContract-serialized XML string produced by the Dataverse
+        /// SDK (e.g. a serialized <c>RetrieveEntityResponse.EntityMetadata</c> or
+        /// <c>RetrieveAllEntitiesResponse.EntityMetadata</c> array). The root element must be
+        /// <c>&lt;EntityMetadata&gt;</c> (single entity) or <c>&lt;ArrayOfEntityMetadata&gt;</c>
+        /// (array).
+        /// </summary>
+        /// <remarks>
+        /// Any entity whose registered metadata includes a <c>componentstate</c> attribute is
+        /// automatically treated as solution-aware: records created or updated for that entity are
+        /// staged in the unpublished store until published.
+        /// </remarks>
+        /// <param name="xml">DataContract XML containing serialized entity metadata.</param>
+        public void LoadMetadataFromXml(string xml)
+        {
+            MetadataStore.LoadFromXml(xml);
+        }
+
+        /// <summary>
+        /// Loads entity metadata from a DataContract-serialized XML file produced by the Dataverse
+        /// SDK. The file must contain either a single <c>&lt;EntityMetadata&gt;</c> element or an
+        /// <c>&lt;ArrayOfEntityMetadata&gt;</c> root element.
+        /// </summary>
+        /// <remarks>
+        /// Any entity whose registered metadata includes a <c>componentstate</c> attribute is
+        /// automatically treated as solution-aware.
+        /// </remarks>
+        /// <param name="filePath">Path to the XML metadata file.</param>
+        public void LoadMetadataFromXmlFile(string filePath)
+        {
+            MetadataStore.LoadFromXmlFile(filePath);
+        }
+
         // ── Built-in Handler Registration ────────────────────────────────────
 
         private void RegisterBuiltInHandlers()
@@ -509,11 +600,18 @@ namespace Fake4Dataverse
             HandlerRegistry.Register(new Handlers.AssignRequestHandler());
             HandlerRegistry.Register(new Handlers.ExecuteMultipleRequestHandler());
             HandlerRegistry.Register(new Handlers.ExecuteTransactionRequestHandler());
+            HandlerRegistry.Register(new Handlers.ExecuteFetchRequestHandler());
+            HandlerRegistry.Register(new Handlers.ExecuteByIdSavedQueryRequestHandler());
+            HandlerRegistry.Register(new Handlers.ExecuteByIdUserQueryRequestHandler());
+            HandlerRegistry.Register(new Handlers.AssociateRequestHandler());
+            HandlerRegistry.Register(new Handlers.DisassociateRequestHandler());
             HandlerRegistry.Register(new Handlers.UpsertRequestHandler());
             HandlerRegistry.Register(new Handlers.GrantAccessRequestHandler(Security));
             HandlerRegistry.Register(new Handlers.ModifyAccessRequestHandler(Security));
             HandlerRegistry.Register(new Handlers.RevokeAccessRequestHandler(Security));
             HandlerRegistry.Register(new Handlers.RetrievePrincipalAccessRequestHandler(Security, _store));
+            HandlerRegistry.Register(new Handlers.RetrieveSharedPrincipalsAndAccessRequestHandler(Security));
+            HandlerRegistry.Register(new Handlers.RetrieveUserPrivilegesRequestHandler(Security));
             HandlerRegistry.Register(new Handlers.AddMembersTeamRequestHandler());
             HandlerRegistry.Register(new Handlers.RemoveMembersTeamRequestHandler());
             HandlerRegistry.Register(new Handlers.AddListMembersListRequestHandler());
@@ -526,6 +624,7 @@ namespace Fake4Dataverse
             HandlerRegistry.Register(new Handlers.CommitFileBlocksUploadRequestHandler());
             HandlerRegistry.Register(new Handlers.CreateMultipleRequestHandler());
             HandlerRegistry.Register(new Handlers.UpdateMultipleRequestHandler());
+            HandlerRegistry.Register(new Handlers.DeleteMultipleRequestHandler());
             HandlerRegistry.Register(new Handlers.RetrieveVersionRequestHandler());
             HandlerRegistry.Register(new Handlers.FetchXmlToQueryExpressionRequestHandler());
             HandlerRegistry.Register(new Handlers.QueryExpressionToFetchXmlRequestHandler());
@@ -535,6 +634,7 @@ namespace Fake4Dataverse
             HandlerRegistry.Register(new Handlers.BulkDeleteRequestHandler());
             HandlerRegistry.Register(new Handlers.RetrieveCurrentOrganizationRequestHandler());
             HandlerRegistry.Register(new Handlers.RetrieveOptionSetRequestHandler());
+            HandlerRegistry.Register(new Handlers.RetrieveExchangeRateRequestHandler());
             HandlerRegistry.Register(new Handlers.InsertOptionValueRequestHandler());
             HandlerRegistry.Register(new Handlers.DownloadBlockRequestHandler());
             HandlerRegistry.Register(new Handlers.DeleteFileRequestHandler());
@@ -544,13 +644,33 @@ namespace Fake4Dataverse
             HandlerRegistry.Register(new Handlers.ReviseQuoteRequestHandler());
             HandlerRegistry.Register(new Handlers.WinOpportunityRequestHandler());
             HandlerRegistry.Register(new Handlers.LoseOpportunityRequestHandler());
-            HandlerRegistry.Register(new Handlers.PublishXmlRequestHandler());
+            HandlerRegistry.Register(new Handlers.WinQuoteRequestHandler());
+            HandlerRegistry.Register(new Handlers.LockInvoicePricingRequestHandler());
+            HandlerRegistry.Register(new Handlers.UnlockInvoicePricingRequestHandler());
+            HandlerRegistry.Register(new Handlers.LockSalesOrderPricingRequestHandler());
+            HandlerRegistry.Register(new Handlers.UnlockSalesOrderPricingRequestHandler());
+            HandlerRegistry.Register(new Handlers.RemoveParentRequestHandler());
+            HandlerRegistry.Register(new Handlers.RescheduleRequestHandler());
+            HandlerRegistry.Register(new Handlers.RecalculateRequestHandler());
+            HandlerRegistry.Register(new Handlers.RenewContractRequestHandler());
+            HandlerRegistry.Register(new Handlers.PublishXmlRequestHandler(_unpublishedRecordStore, _store));
             HandlerRegistry.Register(new Handlers.AddToQueueRequestHandler());
             HandlerRegistry.Register(new Handlers.RemoveFromQueueRequestHandler());
+            HandlerRegistry.Register(new Handlers.RouteToRequestHandler());
+            HandlerRegistry.Register(new Handlers.RetrieveMembersTeamRequestHandler());
+            HandlerRegistry.Register(new Handlers.AddUserToRecordTeamRequestHandler());
+            HandlerRegistry.Register(new Handlers.RemoveUserFromRecordTeamRequestHandler());
             HandlerRegistry.Register(new Handlers.InstantiateTemplateRequestHandler());
             HandlerRegistry.Register(new Handlers.SendEmailFromTemplateRequestHandler());
             HandlerRegistry.Register(new Handlers.SendFaxRequestHandler());
             HandlerRegistry.Register(new Handlers.SendTemplateRequestHandler());
+            HandlerRegistry.Register(new Handlers.BackgroundSendEmailRequestHandler());
+            HandlerRegistry.Register(new Handlers.GetTrackingTokenEmailRequestHandler());
+            HandlerRegistry.Register(new Handlers.CheckIncomingEmailRequestHandler());
+            HandlerRegistry.Register(new Handlers.CheckPromoteEmailRequestHandler());
+            HandlerRegistry.Register(new Handlers.RetrieveDeploymentLicenseTypeRequestHandler());
+            HandlerRegistry.Register(new Handlers.RetrieveLicenseInfoRequestHandler());
+            HandlerRegistry.Register(new Handlers.RetrieveUserQueuesRequestHandler());
             HandlerRegistry.Register(new Handlers.ExportPdfDocumentRequestHandler());
             HandlerRegistry.Register(new Handlers.GenericCreateRequestHandler());
 
@@ -610,11 +730,179 @@ namespace Fake4Dataverse
             HandlerRegistry.Register(new Handlers.RetrieveDataEncryptionKeyRequestHandler());
             HandlerRegistry.Register(new Handlers.SetDataEncryptionKeyRequestHandler());
 
+            // Auto-number
+            HandlerRegistry.Register(new Handlers.GetAutoNumberSeedRequestHandler());
+            HandlerRegistry.Register(new Handlers.SetAutoNumberSeedRequestHandler());
+            HandlerRegistry.Register(new Handlers.GetNextAutoNumberValueRequestHandler());
+
             // Misc
             HandlerRegistry.Register(new Handlers.ConvertDateAndTimeBehaviorRequestHandler());
             HandlerRegistry.Register(new Handlers.ExecuteAsyncRequestHandler());
             HandlerRegistry.Register(new Handlers.RetrieveEntityChangesRequestHandler());
             HandlerRegistry.Register(new Handlers.CreateAsyncJobToRevokeInheritedAccessRequestHandler());
+
+            // Queue operations
+            HandlerRegistry.Register(new Handlers.PickFromQueueRequestHandler());
+            HandlerRegistry.Register(new Handlers.ReleaseToQueueRequestHandler());
+            HandlerRegistry.Register(new Handlers.AddPrincipalToQueueRequestHandler());
+
+            // Time zone
+            HandlerRegistry.Register(new Handlers.LocalTimeFromUtcTimeRequestHandler());
+            HandlerRegistry.Register(new Handlers.UtcTimeFromLocalTimeRequestHandler());
+
+            // File block download
+            HandlerRegistry.Register(new Handlers.InitializeFileBlocksDownloadRequestHandler());
+
+            // Annotation blocks
+            HandlerRegistry.Register(new Handlers.InitializeAnnotationBlocksUploadRequestHandler());
+            HandlerRegistry.Register(new Handlers.CommitAnnotationBlocksUploadRequestHandler());
+            HandlerRegistry.Register(new Handlers.InitializeAnnotationBlocksDownloadRequestHandler());
+
+            // Attachment blocks
+            HandlerRegistry.Register(new Handlers.InitializeAttachmentBlocksUploadRequestHandler());
+            HandlerRegistry.Register(new Handlers.CommitAttachmentBlocksUploadRequestHandler());
+            HandlerRegistry.Register(new Handlers.InitializeAttachmentBlocksDownloadRequestHandler());
+
+            // Sales pipeline
+            HandlerRegistry.Register(new Handlers.FulfillSalesOrderRequestHandler());
+            HandlerRegistry.Register(new Handlers.CancelSalesOrderRequestHandler());
+            HandlerRegistry.Register(new Handlers.ConvertQuoteToSalesOrderRequestHandler());
+            HandlerRegistry.Register(new Handlers.ConvertSalesOrderToInvoiceRequestHandler());
+            HandlerRegistry.Register(new Handlers.GenerateQuoteFromOpportunityRequestHandler());
+            HandlerRegistry.Register(new Handlers.GenerateSalesOrderFromOpportunityRequestHandler());
+            HandlerRegistry.Register(new Handlers.GenerateInvoiceFromOpportunityRequestHandler());
+
+            // Audit stubs
+            HandlerRegistry.Register(new Handlers.DeleteAuditDataRequestHandler());
+            HandlerRegistry.Register(new Handlers.DeleteRecordChangeHistoryRequestHandler());
+            HandlerRegistry.Register(new Handlers.RetrieveAuditDetailsRequestHandler());
+            HandlerRegistry.Register(new Handlers.RetrieveAuditPartitionListRequestHandler());
+            HandlerRegistry.Register(new Handlers.RetrieveAttributeChangeHistoryRequestHandler());
+            HandlerRegistry.Register(new Handlers.RetrieveRecordChangeHistoryRequestHandler());
+
+            // Solution & process stubs
+            HandlerRegistry.Register(new Handlers.AddSolutionComponentRequestHandler());
+            HandlerRegistry.Register(new Handlers.RemoveSolutionComponentRequestHandler());
+            HandlerRegistry.Register(new Handlers.ExecuteWorkflowRequestHandler());
+            HandlerRegistry.Register(new Handlers.SetProcessRequestHandler());
+            HandlerRegistry.Register(new Handlers.RetrieveProcessInstancesRequestHandler());
+
+            // Publishing stubs
+            HandlerRegistry.Register(new Handlers.PublishAllXmlAsyncRequestHandler(_unpublishedRecordStore, _store));
+            HandlerRegistry.Register(new Handlers.PublishDuplicateRuleRequestHandler());
+            HandlerRegistry.Register(new Handlers.UnpublishDuplicateRuleRequestHandler());
+            HandlerRegistry.Register(new Handlers.PublishProductHierarchyRequestHandler());
+            HandlerRegistry.Register(new Handlers.PublishThemeRequestHandler());
+
+            // Unpublished record retrieval
+            HandlerRegistry.Register(new Handlers.RetrieveUnpublishedRequestHandler(_unpublishedRecordStore));
+            HandlerRegistry.Register(new Handlers.RetrieveUnpublishedMultipleRequestHandler(_unpublishedRecordStore, QueryEvaluator, FetchXmlEvaluator));
+
+            // Validation stubs
+            HandlerRegistry.Register(new Handlers.ValidateSavedQueryRequestHandler());
+            HandlerRegistry.Register(new Handlers.ValidateFetchXmlExpressionRequestHandler());
+
+            // Language stubs
+            HandlerRegistry.Register(new Handlers.RetrieveAvailableLanguagesRequestHandler());
+            HandlerRegistry.Register(new Handlers.RetrieveInstalledLanguagePacksRequestHandler());
+            HandlerRegistry.Register(new Handlers.RetrieveInstalledLanguagePackVersionRequestHandler());
+            HandlerRegistry.Register(new Handlers.RetrieveProvisionedLanguagesRequestHandler());
+            HandlerRegistry.Register(new Handlers.RetrieveProvisionedLanguagePackVersionRequestHandler());
+
+            // Feature control stubs
+            HandlerRegistry.Register(new Handlers.RetrieveFeatureControlSettingRequestHandler());
+            HandlerRegistry.Register(new Handlers.RetrieveFeatureControlSettingsRequestHandler());
+            HandlerRegistry.Register(new Handlers.RetrieveFeatureControlSettingsByNamespaceRequestHandler());
+            HandlerRegistry.Register(new Handlers.SetFeatureStatusRequestHandler());
+            HandlerRegistry.Register(new Handlers.UpdateFeatureConfigRequestHandler());
+
+            // Duplicate detection stubs
+            HandlerRegistry.Register(new Handlers.BulkDetectDuplicatesRequestHandler());
+            HandlerRegistry.Register(new Handlers.RetrieveDuplicatesRequestHandler());
+
+            // Campaign & marketing stubs
+            HandlerRegistry.Register(new Handlers.AddItemCampaignRequestHandler());
+            HandlerRegistry.Register(new Handlers.AddItemCampaignActivityRequestHandler());
+            HandlerRegistry.Register(new Handlers.RemoveItemCampaignRequestHandler());
+            HandlerRegistry.Register(new Handlers.RemoveItemCampaignActivityRequestHandler());
+            HandlerRegistry.Register(new Handlers.CopyCampaignRequestHandler());
+            HandlerRegistry.Register(new Handlers.CopyCampaignResponseRequestHandler());
+
+            // Marketing list stubs
+            HandlerRegistry.Register(new Handlers.AddMemberListRequestHandler());
+            HandlerRegistry.Register(new Handlers.CopyMembersListRequestHandler());
+            HandlerRegistry.Register(new Handlers.CopyDynamicListToStaticRequestHandler());
+            HandlerRegistry.Register(new Handlers.QualifyMemberListRequestHandler());
+
+            // Product stubs
+            HandlerRegistry.Register(new Handlers.CloneProductRequestHandler());
+            HandlerRegistry.Register(new Handlers.RevertProductRequestHandler());
+            HandlerRegistry.Register(new Handlers.AddSubstituteProductRequestHandler());
+            HandlerRegistry.Register(new Handlers.RemoveSubstituteProductRequestHandler());
+            HandlerRegistry.Register(new Handlers.RetrieveProductPropertiesRequestHandler());
+            HandlerRegistry.Register(new Handlers.UpdateProductPropertiesRequestHandler());
+
+            // Knowledge article stubs
+            HandlerRegistry.Register(new Handlers.IncrementKnowledgeArticleViewCountRequestHandler());
+            HandlerRegistry.Register(new Handlers.CreateKnowledgeArticleTranslationRequestHandler());
+            HandlerRegistry.Register(new Handlers.CreateKnowledgeArticleVersionRequestHandler());
+
+            // Contract stubs
+            HandlerRegistry.Register(new Handlers.CancelContractRequestHandler());
+            HandlerRegistry.Register(new Handlers.CloneContractRequestHandler());
+            HandlerRegistry.Register(new Handlers.RenewEntitlementRequestHandler());
+
+            // Reassignment & security stubs
+            HandlerRegistry.Register(new Handlers.ReassignObjectsOwnerRequestHandler());
+            HandlerRegistry.Register(new Handlers.ReassignObjectsSystemUserRequestHandler());
+            HandlerRegistry.Register(new Handlers.AddPrivilegesRoleRequestHandler());
+            HandlerRegistry.Register(new Handlers.RemovePrivilegeRoleRequestHandler());
+            HandlerRegistry.Register(new Handlers.ReplacePrivilegesRoleRequestHandler());
+            HandlerRegistry.Register(new Handlers.ConvertOwnerTeamToAccessTeamRequestHandler());
+
+            // User/BU hierarchy stubs
+            HandlerRegistry.Register(new Handlers.SetBusinessSystemUserRequestHandler());
+            HandlerRegistry.Register(new Handlers.SetParentBusinessUnitRequestHandler());
+            HandlerRegistry.Register(new Handlers.SetParentSystemUserRequestHandler());
+            HandlerRegistry.Register(new Handlers.SetParentTeamRequestHandler());
+            HandlerRegistry.Register(new Handlers.RetrieveAllChildUsersSystemUserRequestHandler());
+            HandlerRegistry.Register(new Handlers.RetrieveSubsidiaryTeamsBusinessUnitRequestHandler());
+            HandlerRegistry.Register(new Handlers.RetrieveSubsidiaryUsersBusinessUnitRequestHandler());
+            HandlerRegistry.Register(new Handlers.RetrieveBusinessHierarchyBusinessUnitRequestHandler());
+            HandlerRegistry.Register(new Handlers.RetrieveTeamsSystemUserRequestHandler());
+
+            // User settings & privilege retrieval stubs
+            HandlerRegistry.Register(new Handlers.RetrieveUserSettingsSystemUserRequestHandler());
+            HandlerRegistry.Register(new Handlers.UpdateUserSettingsSystemUserRequestHandler());
+            HandlerRegistry.Register(new Handlers.RetrieveRolePrivilegesRoleRequestHandler());
+            HandlerRegistry.Register(new Handlers.RetrieveTeamPrivilegesRequestHandler());
+            HandlerRegistry.Register(new Handlers.RetrieveUserPrivilegeByPrivilegeIdRequestHandler());
+            HandlerRegistry.Register(new Handlers.RetrieveUserPrivilegeByPrivilegeNameRequestHandler());
+            HandlerRegistry.Register(new Handlers.RetrieveUsersPrivilegesThroughTeamsRequestHandler());
+
+            // Opportunity product retrieval stubs
+            HandlerRegistry.Register(new Handlers.GetInvoiceProductsFromOpportunityRequestHandler());
+            HandlerRegistry.Register(new Handlers.GetQuoteProductsFromOpportunityRequestHandler());
+            HandlerRegistry.Register(new Handlers.GetSalesOrderProductsFromOpportunityRequestHandler());
+
+            // Miscellaneous stubs
+            HandlerRegistry.Register(new Handlers.IsBackOfficeInstalledRequestHandler());
+            HandlerRegistry.Register(new Handlers.IsComponentCustomizableRequestHandler());
+            HandlerRegistry.Register(new Handlers.FormatAddressRequestHandler());
+            HandlerRegistry.Register(new Handlers.GetDefaultPriceLevelRequestHandler());
+            HandlerRegistry.Register(new Handlers.GetQuantityDecimalRequestHandler());
+            HandlerRegistry.Register(new Handlers.GetReportHistoryLimitRequestHandler());
+            HandlerRegistry.Register(new Handlers.GetTimeZoneCodeByLocalizedNameRequestHandler());
+            HandlerRegistry.Register(new Handlers.GetAllTimeZonesWithDisplayNameRequestHandler());
+            HandlerRegistry.Register(new Handlers.GetFileSasUrlRequestHandler());
+            HandlerRegistry.Register(new Handlers.RetrieveOrganizationInfoRequestHandler());
+            HandlerRegistry.Register(new Handlers.RetrievePrincipalAccessInfoRequestHandler());
+            HandlerRegistry.Register(new Handlers.RetrieveUserLicenseInfoRequestHandler());
+            HandlerRegistry.Register(new Handlers.CalculateActualValueOpportunityRequestHandler());
+            HandlerRegistry.Register(new Handlers.CalculateTotalTimeIncidentRequestHandler());
+            HandlerRegistry.Register(new Handlers.RetrieveTotalRecordCountRequestHandler());
+            HandlerRegistry.Register(new Handlers.MakeAvailableToOrganizationTemplateRequestHandler());
+            HandlerRegistry.Register(new Handlers.MakeUnavailableToOrganizationTemplateRequestHandler());
         }
 
         // ── Private Helpers ──────────────────────────────────────────────────
@@ -772,15 +1060,21 @@ namespace Fake4Dataverse
             internal Dictionary<string, Dictionary<Guid, Entity>> EntityData { get; }
             internal Dictionary<(string EntityName, Guid EntityId, string AttributeName), byte[]> BinaryData { get; }
             internal long VersionCounter { get; }
+            internal Dictionary<string, Dictionary<Guid, Entity>> UnpublishedEntityData { get; }
+            internal HashSet<string> UnpublishedEntities { get; }
 
             internal Snapshot(
                 Dictionary<string, Dictionary<Guid, Entity>> entityData,
                 Dictionary<(string, Guid, string), byte[]> binaryData,
-                long versionCounter)
+                long versionCounter,
+                Dictionary<string, Dictionary<Guid, Entity>> unpublishedEntityData,
+                HashSet<string> unpublishedEntities)
             {
                 EntityData = entityData;
                 BinaryData = binaryData;
                 VersionCounter = versionCounter;
+                UnpublishedEntityData = unpublishedEntityData;
+                UnpublishedEntities = unpublishedEntities;
             }
         }
 

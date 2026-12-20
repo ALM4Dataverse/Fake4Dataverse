@@ -5,8 +5,16 @@ using Microsoft.Xrm.Sdk.Query;
 namespace Fake4Dataverse.Handlers
 {
     /// <summary>
-    /// Handles ReviseQuote requests by creating a new draft copy of an existing quote.
+    /// Handles <c>ReviseQuoteRequest</c> by creating a new draft copy of an existing quote.
     /// </summary>
+    /// <remarks>
+    /// <para><strong>Fidelity:</strong> Full</para>
+    /// <para>Creates a new draft quote record by copying all attributes from the original quote, then sets <c>statecode=0</c> / <c>statuscode=1</c> (Draft) on the new quote and marks the original as revised.</para>
+    /// <para><strong>Configuration:</strong></para>
+    /// <list type="bullet">
+    ///   <item><description><see cref="FakeOrganizationServiceOptions.AutoSetTimestamps"/>, <see cref="FakeOrganizationServiceOptions.AutoSetOwner"/>, <see cref="FakeOrganizationServiceOptions.AutoSetVersionNumber"/> — apply to the newly created quote record.</description></item>
+    /// </list>
+    /// </remarks>
     internal sealed class ReviseQuoteRequestHandler : IOrganizationRequestHandler
     {
         public bool CanHandle(OrganizationRequest request) =>

@@ -6,6 +6,14 @@ using Microsoft.Xrm.Sdk.Metadata;
 
 namespace Fake4Dataverse.Handlers
 {
+    /// <summary>
+    /// Handles <see cref="CreateOneToManyRequest"/> — registers a 1:N relationship metadata definition and its lookup attribute in the in-memory metadata store.
+    /// </summary>
+    /// <remarks>
+    /// <para><strong>Fidelity:</strong> Partial</para>
+    /// <para>Stores the <see cref="OneToManyRelationshipMetadata"/> and associated <see cref="LookupAttributeMetadata"/>; cascade behaviors are recorded and applied during Delete/Assign. Does not enforce physical foreign-key constraints.</para>
+    /// <para><strong>Configuration:</strong> Registered cascade behaviors affect <c>Delete</c> and <c>Assign</c> operations when child relationships are registered.</para>
+    /// </remarks>
     internal sealed class CreateOneToManyRequestHandler : IOrganizationRequestHandler
     {
         public bool CanHandle(OrganizationRequest request) =>

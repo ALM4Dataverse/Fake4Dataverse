@@ -6,6 +6,17 @@ using Microsoft.Xrm.Sdk.Metadata;
 
 namespace Fake4Dataverse.Handlers
 {
+    /// <summary>
+    /// Handles <see cref="CreateAttributeRequest"/> — registers a new attribute metadata definition on the specified entity in the in-memory metadata store.
+    /// </summary>
+    /// <remarks>
+    /// <para><strong>Fidelity:</strong> Partial</para>
+    /// <para>Stores the <see cref="AttributeMetadata"/> object for later retrieval via <see cref="RetrieveAttributeRequest"/>. Does not enforce platform-level attribute constraints or generate physical schema changes.</para>
+    /// <para><strong>Configuration:</strong></para>
+    /// <list type="bullet">
+    ///   <item><description><see cref="FakeOrganizationServiceOptions.ValidateWithMetadata"/> — attribute metadata is stored unconditionally; validation of attribute names against registered metadata only occurs during CRUD when this option is <see langword="true"/>.</description></item>
+    /// </list>
+    /// </remarks>
     internal sealed class CreateAttributeRequestHandler : IOrganizationRequestHandler
     {
         public bool CanHandle(OrganizationRequest request) =>

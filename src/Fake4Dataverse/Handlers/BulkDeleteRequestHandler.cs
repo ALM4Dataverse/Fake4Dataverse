@@ -8,6 +8,11 @@ namespace Fake4Dataverse.Handlers
     /// Handles BulkDelete requests by synchronously deleting all records matching the given queries.
     /// Returns a fake async job ID.
     /// </summary>
+    /// <remarks>
+    /// <para><strong>Fidelity:</strong> Partial</para>
+    /// <para>Executes the delete synchronously and immediately; real Dataverse runs bulk delete as a background async job. Returns a fake async job <see cref="EntityReference"/>.</para>
+    /// <para><strong>Configuration:</strong> None — behavior is unconditional.</para>
+    /// </remarks>
     internal sealed class BulkDeleteRequestHandler : IOrganizationRequestHandler
     {
         public bool CanHandle(OrganizationRequest request) =>

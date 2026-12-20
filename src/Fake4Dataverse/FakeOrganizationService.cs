@@ -166,6 +166,36 @@ namespace Fake4Dataverse
                 _environment.Store.CommitTransaction(transaction);
         }
 
+        private T RunInTransaction<T>(Func<T> action)
+        {
+            var (transaction, ownsTransaction) = BeginImplicitTransaction();
+            try
+            {
+                return action();
+            }
+            catch when (ownsTransaction)
+            {
+                EndImplicitTransaction(transaction, rollback: true);
+                throw;
+            }
+            finally
+            {
+                if (ownsTransaction)
+                    EndImplicitTransaction(transaction, rollback: false);
+            }
+        }
+
+        private void RunInTransaction(Action action) => RunInTransaction<object?>(() => { action(); return null!; });
+
+        private void LogOperation(OperationRecord record)
+        {
+            if (_environment.Options.EnableOperationLog)
+            {
+                OperationLog.Add(record);
+                _environment.OperationLog.Add(record);
+            }
+        }
+
         // ── IOrganizationService ─────────────────────────────────────────────
 
         /// <inheritdoc />
@@ -174,49 +204,28 @@ namespace Fake4Dataverse
             if (entity == null) throw new ArgumentNullException(nameof(entity));
             if (string.IsNullOrEmpty(entity.LogicalName)) throw new ArgumentException("Entity logical name must be specified.", nameof(entity));
 
-            Guid id;
-            var (undoLog, ownsLog) = BeginImplicitTransaction();
-            try
+            var id = RunInTransaction(() =>
             {
                 if (!_environment.Options.EnablePipeline || !_environment.Pipeline.HasSteps)
-                {
-                    id = CreateCore(entity);
-                }
-                else
-                {
-                    var inputParams = new ParameterCollection { { "Target", entity } };
-                    var context = _environment.Pipeline.Execute("Create", entity.LogicalName, inputParams, ctx =>
-                    {
-                        var target = (Entity)ctx.InputParameters["Target"];
-                        var resultId = CreateCore(target);
-                        return new ParameterCollection { { "id", resultId } };
-                    }, CallerId, InitiatingUserId, BusinessUnitId, _environment.OrganizationId, _environment.OrganizationName, _environment.Clock.UtcNow,
-                        BuildPipelineContextSettings());
-                    id = (Guid)context.OutputParameters["id"];
-                }
-            }
-            catch when (ownsLog)
-            {
-                EndImplicitTransaction(undoLog, rollback: true);
-                throw;
-            }
-            finally
-            {
-                if (ownsLog)
-                    EndImplicitTransaction(undoLog, rollback: false);
-            }
+                    return CreateCore(entity);
 
-            if (_environment.Options.EnableOperationLog)
-            {
-                var record = new OperationRecord("Create", entity.LogicalName, id, _environment.Clock.UtcNow, InMemoryEntityStore.CloneEntity(entity), null);
-                OperationLog.Add(record);
-                _environment.OperationLog.Add(record);
-            }
+                var inputParams = new ParameterCollection { { "Target", entity } };
+                var context = _environment.Pipeline.Execute("Create", entity.LogicalName, inputParams, ctx =>
+                {
+                    var target = (Entity)ctx.InputParameters["Target"];
+                    var resultId = CreateCore(target);
+                    return new ParameterCollection { { "id", resultId } };
+                }, CallerId, InitiatingUserId, BusinessUnitId, _environment.OrganizationId, _environment.OrganizationName, _environment.Clock.UtcNow,
+                    BuildPipelineContextSettings());
+                return (Guid)context.OutputParameters["id"];
+            });
+            LogOperation(new OperationRecord("Create", entity.LogicalName, id, _environment.Clock.UtcNow, InMemoryEntityStore.CloneEntity(entity), null));
             return id;
         }
 
         private Guid CreateCore(Entity entity)
         {
+            entity = InMemoryEntityStore.CloneEntity(entity);
             StripEmptyStrings(entity);
 
             if (_environment.Options.ValidateWithMetadata)
@@ -274,6 +283,9 @@ namespace Fake4Dataverse
             if (_environment.Currency.IsConfigured)
                 _environment.Currency.ComputeBaseCurrencyFields(entity);
 
+            if (_environment.IsSolutionAwareEntity(entity.LogicalName))
+                return _environment.UnpublishedRecords.CreateUnpublished(entity);
+
             return _environment.Store.Create(entity);
         }
 
@@ -282,7 +294,14 @@ namespace Fake4Dataverse
         {
             if (!UseSystemContext)
                 _environment.Security.CheckPrivilege(CallerId, entityName, PrivilegeType.Read);
+            // Only the published store is consulted: unpublished-only records must surface as
+            // not-found (0x80040217), matching real Dataverse. Drafts are read via RetrieveUnpublished.
             var entity = _environment.Store.Retrieve(entityName, id, columnSet);
+            if (!UseSystemContext)
+            {
+                var ownerId = entity.GetAttributeValue<EntityReference>("ownerid")?.Id;
+                _environment.Security.CheckRecordPrivilege(CallerId, entityName, id, PrivilegeType.Read, ownerId);
+            }
             if (_environment.CalculatedFields.HasFields)
                 _environment.CalculatedFields.ApplyCalculatedFields(entity, _environment.Store);
             PopulateEntityReferenceNames(entity);
@@ -335,6 +354,32 @@ namespace Fake4Dataverse
                 throw new NotSupportedException($"Query type '{query.GetType().Name}' is not supported.");
             }
 
+            // Filter results by row-level security when enforcement is enabled
+            if (!UseSystemContext && _environment.Security.EnforceSecurityRoles)
+            {
+                var queryEntityName2 = (query as QueryExpression)?.EntityName
+                    ?? (query as QueryByAttribute)?.EntityName;
+                if (queryEntityName2 != null)
+                {
+                    for (int i = result.Entities.Count - 1; i >= 0; i--)
+                    {
+                        var e = result.Entities[i];
+                        var ownerId = e.GetAttributeValue<EntityReference>("ownerid")?.Id;
+                        if (!ownerId.HasValue)
+                        {
+                            try
+                            {
+                                var full = _environment.Store.Retrieve(queryEntityName2, e.Id, new ColumnSet("ownerid"));
+                                ownerId = full.GetAttributeValue<EntityReference>("ownerid")?.Id;
+                            }
+                            catch { /* entity may not have ownerid */ }
+                        }
+                        if (!_environment.Security.CanAccessRecord(CallerId, queryEntityName2, e.Id, PrivilegeType.Read, ownerId))
+                            result.Entities.RemoveAt(i);
+                    }
+                }
+            }
+
             if (_environment.CalculatedFields.HasFields)
             {
                 foreach (var entity in result.Entities)
@@ -364,46 +409,28 @@ namespace Fake4Dataverse
             if (entity == null) throw new ArgumentNullException(nameof(entity));
             if (string.IsNullOrEmpty(entity.LogicalName)) throw new ArgumentException("Entity logical name must be specified.", nameof(entity));
 
-            var (undoLog, ownsLog) = BeginImplicitTransaction();
-            try
+            RunInTransaction(() =>
             {
                 if (!_environment.Options.EnablePipeline || !_environment.Pipeline.HasSteps)
                 {
                     UpdateCore(entity);
+                    return;
                 }
-                else
+                var inputParams = new ParameterCollection { { "Target", entity } };
+                _environment.Pipeline.Execute("Update", entity.LogicalName, inputParams, ctx =>
                 {
-                    var inputParams = new ParameterCollection { { "Target", entity } };
-                    _environment.Pipeline.Execute("Update", entity.LogicalName, inputParams, ctx =>
-                    {
-                        var target = (Entity)ctx.InputParameters["Target"];
-                        UpdateCore(target);
-                        return new ParameterCollection();
-                    }, CallerId, InitiatingUserId, BusinessUnitId, _environment.OrganizationId, _environment.OrganizationName, _environment.Clock.UtcNow,
-                        BuildPipelineContextSettings());
-                }
-            }
-            catch when (ownsLog)
-            {
-                EndImplicitTransaction(undoLog, rollback: true);
-                throw;
-            }
-            finally
-            {
-                if (ownsLog)
-                    EndImplicitTransaction(undoLog, rollback: false);
-            }
-
-            if (_environment.Options.EnableOperationLog)
-            {
-                var record = new OperationRecord("Update", entity.LogicalName, entity.Id, _environment.Clock.UtcNow, InMemoryEntityStore.CloneEntity(entity), null);
-                OperationLog.Add(record);
-                _environment.OperationLog.Add(record);
-            }
+                    var target = (Entity)ctx.InputParameters["Target"];
+                    UpdateCore(target);
+                    return new ParameterCollection();
+                }, CallerId, InitiatingUserId, BusinessUnitId, _environment.OrganizationId, _environment.OrganizationName, _environment.Clock.UtcNow,
+                    BuildPipelineContextSettings());
+            });
+            LogOperation(new OperationRecord("Update", entity.LogicalName, entity.Id, _environment.Clock.UtcNow, InMemoryEntityStore.CloneEntity(entity), null));
         }
 
         private void UpdateCore(Entity entity)
         {
+            entity = InMemoryEntityStore.CloneEntity(entity);
             StripEmptyStrings(entity);
 
             if (_environment.Options.ValidateWithMetadata)
@@ -428,6 +455,12 @@ namespace Fake4Dataverse
             if (_environment.Currency.IsConfigured)
                 _environment.Currency.ComputeBaseCurrencyFields(entity);
 
+            if (_environment.IsSolutionAwareEntity(entity.LogicalName))
+            {
+                _environment.UnpublishedRecords.UpdateUnpublished(entity, _environment.Store);
+                return;
+            }
+
             _environment.Store.Update(entity);
 
             if (entity.Contains("ownerid") && entity["ownerid"] is EntityReference newOwner)
@@ -445,46 +478,28 @@ namespace Fake4Dataverse
             if (entity == null) throw new ArgumentNullException(nameof(entity));
             if (string.IsNullOrEmpty(entity.LogicalName)) throw new ArgumentException("Entity logical name must be specified.", nameof(entity));
 
-            var (undoLog, ownsLog) = BeginImplicitTransaction();
-            try
+            RunInTransaction(() =>
             {
                 if (!_environment.Options.EnablePipeline || !_environment.Pipeline.HasSteps)
                 {
                     UpdateCoreWithConcurrencyCheck(entity, expectedVersion);
+                    return;
                 }
-                else
+                var inputParams = new ParameterCollection { { "Target", entity } };
+                _environment.Pipeline.Execute("Update", entity.LogicalName, inputParams, ctx =>
                 {
-                    var inputParams = new ParameterCollection { { "Target", entity } };
-                    _environment.Pipeline.Execute("Update", entity.LogicalName, inputParams, ctx =>
-                    {
-                        var target = (Entity)ctx.InputParameters["Target"];
-                        UpdateCoreWithConcurrencyCheck(target, expectedVersion);
-                        return new ParameterCollection();
-                    }, CallerId, InitiatingUserId, BusinessUnitId, _environment.OrganizationId, _environment.OrganizationName, _environment.Clock.UtcNow,
-                        BuildPipelineContextSettings());
-                }
-            }
-            catch when (ownsLog)
-            {
-                EndImplicitTransaction(undoLog, rollback: true);
-                throw;
-            }
-            finally
-            {
-                if (ownsLog)
-                    EndImplicitTransaction(undoLog, rollback: false);
-            }
-
-            if (_environment.Options.EnableOperationLog)
-            {
-                var record = new OperationRecord("Update", entity.LogicalName, entity.Id, _environment.Clock.UtcNow, InMemoryEntityStore.CloneEntity(entity), null);
-                OperationLog.Add(record);
-                _environment.OperationLog.Add(record);
-            }
+                    var target = (Entity)ctx.InputParameters["Target"];
+                    UpdateCoreWithConcurrencyCheck(target, expectedVersion);
+                    return new ParameterCollection();
+                }, CallerId, InitiatingUserId, BusinessUnitId, _environment.OrganizationId, _environment.OrganizationName, _environment.Clock.UtcNow,
+                    BuildPipelineContextSettings());
+            });
+            LogOperation(new OperationRecord("Update", entity.LogicalName, entity.Id, _environment.Clock.UtcNow, InMemoryEntityStore.CloneEntity(entity), null));
         }
 
         private void UpdateCoreWithConcurrencyCheck(Entity entity, long expectedVersion)
         {
+            entity = InMemoryEntityStore.CloneEntity(entity);
             StripEmptyStrings(entity);
 
             if (_environment.Options.ValidateWithMetadata)
@@ -526,47 +541,28 @@ namespace Fake4Dataverse
             if (!UseSystemContext)
                 _environment.Security.CheckPrivilege(CallerId, entityName, PrivilegeType.Delete);
 
-            var (undoLog, ownsLog) = BeginImplicitTransaction();
-            try
+            RunInTransaction(() =>
             {
                 if (!_environment.Options.EnablePipeline || !_environment.Pipeline.HasSteps)
                 {
                     ApplyCascadeDelete(entityName, id);
                     _environment.Store.Delete(entityName, id, expectedVersion);
+                    return;
                 }
-                else
+                var inputParams = new ParameterCollection
                 {
-                    var inputParams = new ParameterCollection
-                    {
-                        { "Target", new EntityReference(entityName, id) }
-                    };
-                    _environment.Pipeline.Execute("Delete", entityName, inputParams, ctx =>
-                    {
-                        var target = (EntityReference)ctx.InputParameters["Target"];
-                        ApplyCascadeDelete(target.LogicalName, target.Id);
-                        _environment.Store.Delete(target.LogicalName, target.Id, expectedVersion);
-                        return new ParameterCollection();
-                    }, CallerId, InitiatingUserId, BusinessUnitId, _environment.OrganizationId, _environment.OrganizationName, _environment.Clock.UtcNow,
-                        BuildPipelineContextSettings());
-                }
-            }
-            catch when (ownsLog)
-            {
-                EndImplicitTransaction(undoLog, rollback: true);
-                throw;
-            }
-            finally
-            {
-                if (ownsLog)
-                    EndImplicitTransaction(undoLog, rollback: false);
-            }
-
-            if (_environment.Options.EnableOperationLog)
-            {
-                var record = new OperationRecord("Delete", entityName, id, _environment.Clock.UtcNow, null, null);
-                OperationLog.Add(record);
-                _environment.OperationLog.Add(record);
-            }
+                    { "Target", new EntityReference(entityName, id) }
+                };
+                _environment.Pipeline.Execute("Delete", entityName, inputParams, ctx =>
+                {
+                    var target = (EntityReference)ctx.InputParameters["Target"];
+                    ApplyCascadeDelete(target.LogicalName, target.Id);
+                    _environment.Store.Delete(target.LogicalName, target.Id, expectedVersion);
+                    return new ParameterCollection();
+                }, CallerId, InitiatingUserId, BusinessUnitId, _environment.OrganizationId, _environment.OrganizationName, _environment.Clock.UtcNow,
+                    BuildPipelineContextSettings());
+            });
+            LogOperation(new OperationRecord("Delete", entityName, id, _environment.Clock.UtcNow, null, null));
         }
 
         /// <inheritdoc />
@@ -575,47 +571,45 @@ namespace Fake4Dataverse
             if (!UseSystemContext)
                 _environment.Security.CheckPrivilege(CallerId, entityName, PrivilegeType.Delete);
 
-            var (undoLog, ownsLog) = BeginImplicitTransaction();
-            try
+            RunInTransaction(() =>
             {
+                if (_environment.IsSolutionAwareEntity(entityName))
+                {
+                    bool existsPublished = _environment.Store.Exists(entityName, id);
+                    bool existsUnpublished = _environment.UnpublishedRecords.Store.Exists(entityName, id);
+
+                    if (!existsPublished && !existsUnpublished)
+                        throw DataverseFault.EntityNotFound(entityName, id);
+
+                    if (existsPublished)
+                    {
+                        ApplyCascadeDelete(entityName, id);
+                        _environment.Store.Delete(entityName, id);
+                    }
+                    _environment.UnpublishedRecords.DeleteUnpublished(entityName, id);
+                    return;
+                }
+
                 if (!_environment.Options.EnablePipeline || !_environment.Pipeline.HasSteps)
                 {
                     ApplyCascadeDelete(entityName, id);
                     _environment.Store.Delete(entityName, id);
+                    return;
                 }
-                else
+                var inputParams = new ParameterCollection
                 {
-                    var inputParams = new ParameterCollection
-                    {
-                        { "Target", new EntityReference(entityName, id) }
-                    };
-                    _environment.Pipeline.Execute("Delete", entityName, inputParams, ctx =>
-                    {
-                        var target = (EntityReference)ctx.InputParameters["Target"];
-                        ApplyCascadeDelete(target.LogicalName, target.Id);
-                        _environment.Store.Delete(target.LogicalName, target.Id);
-                        return new ParameterCollection();
-                    }, CallerId, InitiatingUserId, BusinessUnitId, _environment.OrganizationId, _environment.OrganizationName, _environment.Clock.UtcNow,
-                        BuildPipelineContextSettings());
-                }
-            }
-            catch when (ownsLog)
-            {
-                EndImplicitTransaction(undoLog, rollback: true);
-                throw;
-            }
-            finally
-            {
-                if (ownsLog)
-                    EndImplicitTransaction(undoLog, rollback: false);
-            }
-
-            if (_environment.Options.EnableOperationLog)
-            {
-                var record = new OperationRecord("Delete", entityName, id, _environment.Clock.UtcNow, null, null);
-                OperationLog.Add(record);
-                _environment.OperationLog.Add(record);
-            }
+                    { "Target", new EntityReference(entityName, id) }
+                };
+                _environment.Pipeline.Execute("Delete", entityName, inputParams, ctx =>
+                {
+                    var target = (EntityReference)ctx.InputParameters["Target"];
+                    ApplyCascadeDelete(target.LogicalName, target.Id);
+                    _environment.Store.Delete(target.LogicalName, target.Id);
+                    return new ParameterCollection();
+                }, CallerId, InitiatingUserId, BusinessUnitId, _environment.OrganizationId, _environment.OrganizationName, _environment.Clock.UtcNow,
+                    BuildPipelineContextSettings());
+            });
+            LogOperation(new OperationRecord("Delete", entityName, id, _environment.Clock.UtcNow, null, null));
         }
 
         /// <inheritdoc />
@@ -652,8 +646,7 @@ namespace Fake4Dataverse
                     throw DataverseFault.Create(DataverseFault.DuplicateRecord, "A record with the specified key values already exists.");
             }
 
-            var (undoLogAssoc, ownsLogAssoc) = BeginImplicitTransaction();
-            try
+            RunInTransaction(() =>
             {
                 foreach (var related in relatedEntities)
                 {
@@ -662,24 +655,8 @@ namespace Fake4Dataverse
                     association["targetid"] = related;
                     _environment.Store.Create(association);
                 }
-            }
-            catch when (ownsLogAssoc)
-            {
-                EndImplicitTransaction(undoLogAssoc, rollback: true);
-                throw;
-            }
-            finally
-            {
-                if (ownsLogAssoc)
-                    EndImplicitTransaction(undoLogAssoc, rollback: false);
-            }
-
-            if (_environment.Options.EnableOperationLog)
-            {
-                var record = new OperationRecord("Associate", entityName, entityId, _environment.Clock.UtcNow, null, null);
-                OperationLog.Add(record);
-                _environment.OperationLog.Add(record);
-            }
+            });
+            LogOperation(new OperationRecord("Associate", entityName, entityId, _environment.Clock.UtcNow, null, null));
         }
 
         /// <inheritdoc />
@@ -692,28 +669,8 @@ namespace Fake4Dataverse
                 _environment.MetadataStore.ValidateRelationship(entityName, relationship, relatedEntities);
 
             var associationEntity = $"association_{relationship.SchemaName}";
-            var (undoLogDisassoc, ownsLogDisassoc) = BeginImplicitTransaction();
-            try
-            {
-                _environment.Store.RemoveAssociations(associationEntity, entityName, entityId, relatedEntities);
-            }
-            catch when (ownsLogDisassoc)
-            {
-                EndImplicitTransaction(undoLogDisassoc, rollback: true);
-                throw;
-            }
-            finally
-            {
-                if (ownsLogDisassoc)
-                    EndImplicitTransaction(undoLogDisassoc, rollback: false);
-            }
-
-            if (_environment.Options.EnableOperationLog)
-            {
-                var record = new OperationRecord("Disassociate", entityName, entityId, _environment.Clock.UtcNow, null, null);
-                OperationLog.Add(record);
-                _environment.OperationLog.Add(record);
-            }
+            RunInTransaction(() => _environment.Store.RemoveAssociations(associationEntity, entityName, entityId, relatedEntities));
+            LogOperation(new OperationRecord("Disassociate", entityName, entityId, _environment.Clock.UtcNow, null, null));
         }
 
         /// <inheritdoc />
@@ -721,29 +678,8 @@ namespace Fake4Dataverse
         {
             if (request == null) throw new ArgumentNullException(nameof(request));
 
-            var (undoLog, ownsLog) = BeginImplicitTransaction();
-            OrganizationResponse response;
-            try
-            {
-                response = _environment.HandlerRegistry.Execute(request, this);
-            }
-            catch when (ownsLog)
-            {
-                EndImplicitTransaction(undoLog, rollback: true);
-                throw;
-            }
-            finally
-            {
-                if (ownsLog)
-                    EndImplicitTransaction(undoLog, rollback: false);
-            }
-
-            if (_environment.Options.EnableOperationLog)
-            {
-                var record = new OperationRecord("Execute", null, null, _environment.Clock.UtcNow, null, request);
-                OperationLog.Add(record);
-                _environment.OperationLog.Add(record);
-            }
+            var response = RunInTransaction(() => _environment.HandlerRegistry.Execute(request, this));
+            LogOperation(new OperationRecord("Execute", null, null, _environment.Clock.UtcNow, null, request));
             return response;
         }
 

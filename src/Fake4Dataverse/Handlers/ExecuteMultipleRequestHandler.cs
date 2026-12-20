@@ -8,6 +8,11 @@ namespace Fake4Dataverse.Handlers
     /// Handles <see cref="ExecuteMultipleRequest"/> by executing each request in the collection
     /// sequentially. Supports ContinueOnError and ReturnResponses settings.
     /// </summary>
+    /// <remarks>
+    /// <para><strong>Fidelity:</strong> Full</para>
+    /// <para>Replicates <c>ContinueOnError</c> and <c>ReturnResponses</c> settings; individual request failures are captured per-item. Nesting <see cref="ExecuteTransactionRequest"/> inside <see cref="ExecuteMultipleRequest"/> is supported.</para>
+    /// <para><strong>Configuration:</strong> None — all per-request options apply to each inner request as configured on the <see cref="FakeDataverseEnvironment"/>.</para>
+    /// </remarks>
     internal sealed class ExecuteMultipleRequestHandler : IOrganizationRequestHandler
     {
         public bool CanHandle(OrganizationRequest request) =>
@@ -27,6 +32,7 @@ namespace Fake4Dataverse.Handlers
 
             var response = new ExecuteMultipleResponse();
             var responseItems = new ExecuteMultipleResponseItemCollection();
+            bool isFaulted = false;
 
             for (int i = 0; i < requests.Count; i++)
             {
@@ -44,6 +50,7 @@ namespace Fake4Dataverse.Handlers
                         Message = ex.Message
                     };
                     item.Fault = fault;
+                    isFaulted = true;
 
                     if (!settings.ContinueOnError)
                     {
@@ -55,6 +62,7 @@ namespace Fake4Dataverse.Handlers
             }
 
             response.Results["Responses"] = responseItems;
+            response.Results["IsFaulted"] = isFaulted;
             return response;
         }
     }

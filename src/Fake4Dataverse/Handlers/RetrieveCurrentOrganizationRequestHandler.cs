@@ -4,8 +4,13 @@ using Microsoft.Xrm.Sdk;
 namespace Fake4Dataverse.Handlers
 {
     /// <summary>
-    /// Handles RetrieveCurrentOrganization requests by returning the fake organization details.
+    /// Handles <c>RetrieveCurrentOrganizationRequest</c> by returning the fake organization details.
     /// </summary>
+    /// <remarks>
+    /// <para><strong>Fidelity:</strong> Full</para>
+    /// <para>Returns organization details sourced from <see cref="FakeDataverseEnvironment"/> properties (<c>OrganizationId</c>, <c>OrganizationName</c>, <c>Version</c>, etc.). Configure these via the environment constructor or properties.</para>
+    /// <para><strong>Configuration:</strong> None — reads directly from <see cref="FakeDataverseEnvironment"/> properties.</para>
+    /// </remarks>
     internal sealed class RetrieveCurrentOrganizationRequestHandler : IOrganizationRequestHandler
     {
         public bool CanHandle(OrganizationRequest request) =>

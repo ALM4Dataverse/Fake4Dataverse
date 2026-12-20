@@ -7,6 +7,11 @@ namespace Fake4Dataverse.Handlers
     /// <summary>
     /// Handles the IsValidStateTransition request by checking registered status transitions.
     /// </summary>
+    /// <remarks>
+    /// <para><strong>Fidelity:</strong> Full</para>
+    /// <para>Consults state/status transition rules registered via <c>env.RegisterStateTransition(...)</c>. When no transitions are registered for an entity, all transitions are considered valid (permissive default).</para>
+    /// <para><strong>Configuration:</strong> None — transition rules must be explicitly registered on <see cref="FakeDataverseEnvironment"/>; unconditionally permissive when none are registered.</para>
+    /// </remarks>
     internal sealed class IsValidStateTransitionRequestHandler : IOrganizationRequestHandler
     {
         public bool CanHandle(OrganizationRequest request) =>

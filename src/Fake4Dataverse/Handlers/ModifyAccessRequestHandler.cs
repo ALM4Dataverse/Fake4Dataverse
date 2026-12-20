@@ -6,6 +6,14 @@ namespace Fake4Dataverse.Handlers
     /// <summary>
     /// Handles <see cref="ModifyAccessRequest"/> by replacing shared access rights on a record.
     /// </summary>
+    /// <remarks>
+    /// <para><strong>Fidelity:</strong> Full</para>
+    /// <para>Replaces the principal's existing access rights with the specified <c>AccessMask</c> via <c>SecurityManager.ModifyAccess</c>. Takes effect on subsequent Retrieve/RetrieveMultiple when <see cref="FakeOrganizationServiceOptions.EnforceSecurityRoles"/> is enabled.</para>
+    /// <para><strong>Configuration:</strong></para>
+    /// <list type="bullet">
+    ///   <item><description><see cref="FakeOrganizationServiceOptions.EnforceSecurityRoles"/> — modified rights only affect retrieval when security enforcement is enabled.</description></item>
+    /// </list>
+    /// </remarks>
     internal sealed class ModifyAccessRequestHandler : IOrganizationRequestHandler
     {
         private readonly Security.SecurityManager _security;

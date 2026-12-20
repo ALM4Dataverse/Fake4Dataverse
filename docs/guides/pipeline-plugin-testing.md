@@ -152,18 +152,30 @@ var reg = env.Pipeline.RegisterStep(
     "Update", PipelineStage.PostOperation, "account",
     new AuditChangePlugin());
 
-// Pre-image: entity state before the update
+// Pre-image: entity state before the update (specific attributes only)
 reg.AddPreImage("PreImage", "name", "revenue");
 
-// Post-image: entity state after the update
+// Post-image: entity state after the update (specific attributes only)
 reg.AddPostImage("PostImage", "name", "revenue");
 ```
 
-Pass no attribute names to include all attributes:
+### Image Attribute Filtering
+
+Pass attribute names to limit which columns appear in the image. Only those attributes are included:
+
+```csharp
+reg.AddPreImage("NameOnly", "name");     // image contains only "name"
+reg.AddPostImage("Partial", "name", "revenue"); // image contains "name" and "revenue"
+```
+
+Pass **no** attribute names to capture the full entity:
 
 ```csharp
 reg.AddPreImage("FullSnapshot");  // all attributes captured
 ```
+
+This matches real Dataverse plugin registration behaviour: an empty attribute list means "all
+attributes"; a non-empty list restricts the image to the specified columns.
 
 Inside plugin code, access images from the context:
 
@@ -339,7 +351,9 @@ if (context.Mode == 1) // Asynchronous
 }
 ```
 
-> **Note:** Fake4Dataverse executes asynchronous steps synchronously in-process. `SetAsynchronous()` only sets the `Mode` property so your plugin logic can branch on it.
+> **Note:** Fake4Dataverse executes asynchronous steps **synchronously in-process** regardless of
+> the `Mode` setting. `SetAsynchronous()` only sets `ctx.Mode = 1` so your plugin code can branch
+> on it in tests — execution order and threading are unaffected.
 
 ---
 
@@ -378,14 +392,61 @@ using Fake4Dataverse.Spkl;
 
 var env = new FakeDataverseEnvironment();
 var service = env.CreateOrganizationService();
+
+// Register all plugins found in the assembly
 var result = env.RegisterSpklPluginsFromAssembly(typeof(MyPlugin).Assembly);
 
-// result is IDisposable — dispose to unregister all steps
-// result.Registrations contains the individual PipelineStepRegistration objects
-// result.Skipped contains any attributes that could not be mapped (e.g. workflow activities)
+// Register a single plugin type
+var result2 = env.RegisterSpklPlugins(typeof(MyPlugin));
 ```
 
-This is particularly useful when your plugin project already uses SPKL-style attributes for deployment — you get test registration for free, matching your production configuration.
+### SpklRegistrationResult
+
+Both methods return a `SpklRegistrationResult` that provides details about what was registered
+and what was skipped:
+
+```csharp
+// Individual PipelineStepRegistration objects with full control
+IReadOnlyList<PipelineStepRegistration> regs = result.Registrations;
+
+// Steps that could not be mapped (e.g. workflow activities, custom API steps,
+// unsupported messages). Each entry has a Reason string.
+IReadOnlyList<SpklSkippedRegistration> skipped = result.SkippedRegistrations;
+
+foreach (var s in skipped)
+{
+    Console.WriteLine($"Skipped: {s.Attribute.Message} — {s.Reason}");
+}
+```
+
+### Disposable Cleanup
+
+`SpklRegistrationResult` implements `IDisposable`. Disposing it unregisters **all** steps that
+were registered in that batch — useful for scoped plugin registration in tests:
+
+```csharp
+using (env.RegisterSpklPluginsFromAssembly(typeof(MyPlugin).Assembly))
+{
+    // All SPKL-registered steps are active here
+    service.Create(new Entity("account") { ["name"] = "Test" });
+    // assertions...
+}
+// All steps automatically unregistered on dispose
+```
+
+### How SPKL Attributes Map
+
+| `[CrmPluginRegistration]` property | Pipeline registration |
+|---|---|
+| `Message` | `messageName` |
+| `Stage` | `PipelineStage` |
+| `PrimaryEntityName` | `entityName` filter |
+| `FilteringAttributes` | `AddPreImage` / `AddPostImage` attribute lists |
+| `ExecutionMode` (async) | `.SetAsynchronous()` |
+| Image entries (`PreAndPostImages`, `PreImage`, `PostImage`) | `AddPreImage` / `AddPostImage` |
+
+Steps that require features not supported in the fake (workflow activities, custom API steps)
+are collected into `SkippedRegistrations` rather than causing an exception.
 
 ---
 

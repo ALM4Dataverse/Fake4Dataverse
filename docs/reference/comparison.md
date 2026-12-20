@@ -13,11 +13,11 @@ This guide provides a fair, comprehensive comparison to help you choose the righ
 | **License**      | MIT                                     | RPL-1.5 / Commercial                        | MIT                                             |
 | **Approach**     | In-memory fake, handler registry        | In-memory fake, middleware pipeline          | In-memory fake, reads real metadata from CRM    |
 | **.NET Targets** | `net462` + `net10.0`                    | v2: `net462` + `netcoreapp3.1`; v3: `netcoreapp3.1`+ | `net462`+                                |
-| **GitHub**       | [nicknow/Fake4Dataverse][gh-f4d]        | [DynamicsValue/fake-xrm-easy][gh-fxe]       | [delegateas/XrmMockup][gh-xm]                   |
+| **GitHub**       | [alm4dataverse/Fake4Dataverse][gh-f4d]        | [DynamicsValue/fake-xrm-easy][gh-fxe]       | [delegateas/XrmMockup][gh-xm]                   |
 | **NuGet**        | `Fake4Dataverse`                        | `FakeXrmEasy.*` (split packages)             | `XrmMockup365`                                  |
 | **Min Setup**    | `new FakeDataverseEnvironment()` + `env.CreateOrganizationService()` | `XrmFakedContext` + middleware builder        | Metadata XML files + `XrmMockup365` instance    |
 
-[gh-f4d]: https://github.com/nicknow/Fake4Dataverse
+[gh-f4d]: https://github.com/alm4dataverse/Fake4Dataverse
 [gh-fxe]: https://github.com/DynamicsValue/fake-xrm-easy
 [gh-xm]: https://github.com/delegateas/XrmMockup
 
@@ -96,7 +96,7 @@ This guide provides a fair, comprehensive comparison to help you choose the righ
 
 | Feature                        | Fake4Dataverse       | FakeXrmEasy          | XrmMockup            |
 | ------------------------------ | :------------------: | :------------------: | :------------------: |
-| **Thread Safety**              | ✅ `ReaderWriterLockSlim` | ⚠️ Limited      | ✅                   |
+| **Thread Safety**              | ✅ Full (thread-safe)     | ⚠️ Limited      | ✅                   |
 | **Deep Cloning**               | ✅ Always            | ✅                   | ✅                   |
 | **Snapshot / Restore**         | ✅ `TakeSnapshot` / `RestoreSnapshot` | ❌  | ✅ File-based        |
 | **Scope (Auto-Rollback)**      | ✅ `env.Scope()` | ❌                  | ❌                   |
