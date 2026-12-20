@@ -7,7 +7,7 @@
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
 
     <PackageId>Fake4Dataverse.Spkl</PackageId>
-    <Version>0.1.0</Version>
+    <Version>0.1.1</Version>
     <Authors>Fake4Dataverse Contributors</Authors>
     <Description>SPKL-style plugin registration attributes and auto-registration extensions for Fake4Dataverse pipeline testing.</Description>
     <PackageTags>dataverse;dynamics365;testing;fake;plugin;spkl;xrm</PackageTags>

@@ -73,7 +73,25 @@ jobs:
           dotnet-version: '10.0.x'
 
       - name: Pack
-        run: dotnet pack src/Fake4Dataverse/Fake4Dataverse.csproj --configuration Release --output ./nupkg --include-symbols -p:SymbolPackageFormat=snupkg
+        # Pack the core package, every companion adapter, and the dotnet tool.
+        # Packing a companion also builds (but does not pack) the core project
+        # it references, so each project yields exactly one .nupkg/.snupkg pair.
+        shell: pwsh
+        run: |
+          $projects = @(
+            'src/Fake4Dataverse/Fake4Dataverse.csproj',
+            'src/Fake4Dataverse.AwesomeAssertions/Fake4Dataverse.AwesomeAssertions.csproj',
+            'src/Fake4Dataverse.FakeItEasy/Fake4Dataverse.FakeItEasy.csproj',
+            'src/Fake4Dataverse.FluentAssertions/Fake4Dataverse.FluentAssertions.csproj',
+            'src/Fake4Dataverse.Moq/Fake4Dataverse.Moq.csproj',
+            'src/Fake4Dataverse.Shouldly/Fake4Dataverse.Shouldly.csproj',
+            'src/Fake4Dataverse.Spkl/Fake4Dataverse.Spkl.csproj',
+            'tools/Fake4Dataverse.Tool/Fake4Dataverse.Tool.csproj'
+          )
+          foreach ($project in $projects) {
+            dotnet pack $project --configuration Release --output ./nupkg --include-symbols -p:SymbolPackageFormat=snupkg
+            if ($LASTEXITCODE -ne 0) { throw "dotnet pack failed for $project (exit $LASTEXITCODE)" }
+          }
 
       - name: Upload NuGet artifact
         uses: actions/upload-artifact@v7

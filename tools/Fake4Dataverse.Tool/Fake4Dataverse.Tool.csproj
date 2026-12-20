@@ -14,7 +14,7 @@
     <PackAsTool>true</PackAsTool>
     <ToolCommandName>fake4dataverse</ToolCommandName>
     <PackageId>Fake4Dataverse.Tool</PackageId>
-    <Version>0.1.0</Version>
+    <Version>0.1.1</Version>
     <Authors>Fake4Dataverse Contributors</Authors>
     <Description>CLI tool for exporting Dataverse table metadata to XML files for use with Fake4Dataverse in unit tests.</Description>
     <PackageTags>dataverse;dynamics365;crm;testing;fake;metadata;tool</PackageTags>
