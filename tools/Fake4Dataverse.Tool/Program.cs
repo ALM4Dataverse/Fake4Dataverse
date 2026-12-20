@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.CommandLine;
-using System.CommandLine.Invocation;
 using System.IO;
 using System.Linq;
 using System.Runtime.Serialization;
@@ -27,52 +26,55 @@ namespace Fake4Dataverse.Tool
             // ── export-metadata subcommand ────────────────────────────────────────
             var exportCommand = new Command("export-metadata", "Export entity metadata from a Dataverse environment to XML files.");
 
-            var urlOption = new Option<string>(
-                name: "--url",
-                description: "The Dataverse environment URL (e.g. https://org.crm.dynamics.com/).")
-            { IsRequired = true };
-
-            var outputOption = new Option<DirectoryInfo>(
-                name: "--output",
-                description: "Output folder where XML files will be written.",
-                getDefaultValue: () => new DirectoryInfo("metadata"))
-            { IsRequired = false };
-
-            var tablesOption = new Option<string[]>(
-                name: "--tables",
-                description: "Logical names of tables to export (space-separated). Omit when using --solutions.")
-            { AllowMultipleArgumentsPerToken = true };
-
-            var solutionsOption = new Option<string[]>(
-                name: "--solutions",
-                description: "Unique names of solutions whose table components should be exported (space-separated).")
-            { AllowMultipleArgumentsPerToken = true };
-
-            var includeAllAttributesOption = new Option<bool>(
-                name: "--all-attributes",
-                description: "Include all attributes in the export (default: all).",
-                getDefaultValue: () => true);
-
-            exportCommand.AddOption(urlOption);
-            exportCommand.AddOption(outputOption);
-            exportCommand.AddOption(tablesOption);
-            exportCommand.AddOption(solutionsOption);
-            exportCommand.AddOption(includeAllAttributesOption);
-
-            exportCommand.SetHandler(async (context) =>
+            var urlOption = new Option<string>("--url")
             {
-                var url = context.ParseResult.GetValueForOption(urlOption)!;
-                var output = context.ParseResult.GetValueForOption(outputOption)!;
-                var tables = context.ParseResult.GetValueForOption(tablesOption) ?? Array.Empty<string>();
-                var solutions = context.ParseResult.GetValueForOption(solutionsOption) ?? Array.Empty<string>();
-                var ct = context.GetCancellationToken();
+                Description = "The Dataverse environment URL (e.g. https://org.crm.dynamics.com/).",
+                Required = true
+            };
 
-                context.ExitCode = await ExportMetadataAsync(url, output, tables, solutions, ct);
+            var outputOption = new Option<DirectoryInfo>("--output")
+            {
+                Description = "Output folder where XML files will be written.",
+                DefaultValueFactory = _ => new DirectoryInfo("metadata")
+            };
+
+            var tablesOption = new Option<string[]>("--tables")
+            {
+                Description = "Logical names of tables to export (space-separated). Omit when using --solutions.",
+                AllowMultipleArgumentsPerToken = true
+            };
+
+            var solutionsOption = new Option<string[]>("--solutions")
+            {
+                Description = "Unique names of solutions whose table components should be exported (space-separated).",
+                AllowMultipleArgumentsPerToken = true
+            };
+
+            var includeAllAttributesOption = new Option<bool>("--all-attributes")
+            {
+                Description = "Include all attributes in the export (default: all).",
+                DefaultValueFactory = _ => true
+            };
+
+            exportCommand.Add(urlOption);
+            exportCommand.Add(outputOption);
+            exportCommand.Add(tablesOption);
+            exportCommand.Add(solutionsOption);
+            exportCommand.Add(includeAllAttributesOption);
+
+            exportCommand.SetAction(async (parseResult, ct) =>
+            {
+                var url = parseResult.GetValue(urlOption)!;
+                var output = parseResult.GetValue(outputOption)!;
+                var tables = parseResult.GetValue(tablesOption) ?? Array.Empty<string>();
+                var solutions = parseResult.GetValue(solutionsOption) ?? Array.Empty<string>();
+
+                return await ExportMetadataAsync(url, output, tables, solutions, ct);
             });
 
-            rootCommand.AddCommand(exportCommand);
+            rootCommand.Add(exportCommand);
 
-            return await rootCommand.InvokeAsync(args);
+            return await rootCommand.Parse(args).InvokeAsync();
         }
 
         private static async Task<int> ExportMetadataAsync(
