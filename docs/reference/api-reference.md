@@ -110,8 +110,9 @@ bool IsSolutionAwareEntity(string entityName)
 ```
 
 Solution-aware entities are staged in an unpublished store on `Create`/`Update` and are
-promoted to the main store by `PublishXmlRequest` or `PublishAllXmlRequest`. Normal
-`Retrieve` and `RetrieveMultiple` return only published records.
+promoted to the main store by `PublishXmlRequest` or `PublishAllXmlRequest`.
+`RetrieveMultiple` returns only published records; single-record `Retrieve` returns the
+published version when one exists and otherwise falls back to the unpublished draft.
 See the [Solution-Aware Entities guide](../guides/solution-aware-entities.md).
 
 ---

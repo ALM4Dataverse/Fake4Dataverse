@@ -13,7 +13,7 @@ store and four dedicated request handlers.
 |---|---|
 | **Solution-aware entity** | An entity type whose records go through a draft → published lifecycle, tracked via the `componentstate` attribute |
 | **`componentstate = 0`** | Published — visible via normal `Retrieve`/`RetrieveMultiple` |
-| **`componentstate = 1`** | Unpublished — only visible via `RetrieveUnpublishedRequest` / `RetrieveUnpublishedMultipleRequest` |
+| **`componentstate = 1`** | Unpublished (draft) — excluded from queries; single-record `Retrieve` falls back to the draft when no published version exists; read directly via `RetrieveUnpublishedRequest` / `RetrieveUnpublishedMultipleRequest` |
 | **`PublishXmlRequest`** | Publishes specific records by entity type (and optionally by ID) |
 | **`PublishAllXmlRequest`** | Publishes all pending drafts across all solution-aware entity types |
 
@@ -31,8 +31,11 @@ var service = env.CreateOrganizationService();
 ```
 
 After registration every `Create` and `Update` on `webresource` records is routed to the
-unpublished store instead of the main store. Normal `Retrieve` and `RetrieveMultiple` see only
-published records; the unpublished store is queried only via the dedicated request handlers.
+unpublished store instead of the main store. `RetrieveMultiple` queries see only published
+records. Single-record `Retrieve` returns the published version when one exists, and otherwise
+falls back to the unpublished draft — newly created solution-aware records are retrievable,
+as with records created through the SDK in real Dataverse. Drafts can also be read directly via
+the dedicated unpublished request handlers.
 
 You can check whether an entity type is registered:
 
@@ -55,7 +58,8 @@ var id = service.Create(new Entity("webresource")
 });
 
 // Record exists in the unpublished store — componentstate = 1 (Unpublished)
-// Normal Retrieve returns EntityNotFoundException because it is not yet published.
+// Single-record Retrieve falls back to the draft (no published version exists yet),
+// but RetrieveMultiple queries do not return it until it is published.
 ```
 
 ---
@@ -179,5 +183,5 @@ restores the complete publish state.
 ## Tips
 
 - Register solution-aware entities **before** seeding or running CRUD. Entities seeded via `env.Seed()` bypass the routing logic and land directly in the published store with `componentstate = 0`.
-- `Retrieve` on an unpublished-only record throws the same `FaultException<OrganizationServiceFault>` (error code `0x80040217`) as a missing record — matching real Dataverse behaviour.
+- Single-record `Retrieve` falls back to the unpublished draft when no published version exists (SDK-created records are retrievable in real Dataverse); `RetrieveMultiple` queries return only published records. A record missing from both stores throws `FaultException<OrganizationServiceFault>` (error code `0x80040217`), as in real Dataverse.
 - Use `env.IsSolutionAwareEntity(name)` in custom handlers or pipeline steps to guard logic that should run only for solution-aware entity types.

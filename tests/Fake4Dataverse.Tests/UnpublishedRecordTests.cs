@@ -12,7 +12,7 @@ namespace Fake4Dataverse.Tests
         // ── Create ──────────────────────────────────────────────────────────
 
         [Fact]
-        public void Create_SolutionAwareEntity_RecordGoesToUnpublishedStore()
+        public void Create_SolutionAwareEntity_RetrieveFallsBackToUnpublishedStore()
         {
             var env = new FakeDataverseEnvironment();
             env.RegisterSolutionAwareEntity("webresource");
@@ -22,9 +22,14 @@ namespace Fake4Dataverse.Tests
 
             Assert.NotEqual(Guid.Empty, id);
 
-            // Normal Retrieve should not find the unpublished record
-            Assert.Throws<FaultException<OrganizationServiceFault>>(() =>
-                service.Retrieve("webresource", id, new ColumnSet(true)));
+            // No published version exists, so single-record Retrieve falls back to the
+            // unpublished draft (as with SDK-created records in real Dataverse).
+            var retrieved = service.Retrieve("webresource", id, new ColumnSet(true));
+            Assert.Equal(id, retrieved.Id);
+
+            // Queries return only published records.
+            var query = service.RetrieveMultiple(new QueryExpression("webresource") { ColumnSet = new ColumnSet(true) });
+            Assert.Empty(query.Entities);
         }
 
         [Fact]
@@ -198,9 +203,21 @@ namespace Fake4Dataverse.Tests
             var wr = service.Retrieve("webresource", wrId, new ColumnSet(true));
             Assert.Equal("test.js", wr["name"]);
 
-            // savedquery should still be unpublished only
-            Assert.Throws<FaultException<OrganizationServiceFault>>(() =>
-                service.Retrieve("savedquery", sqId, new ColumnSet(true)));
+            // savedquery should still be unpublished only: readable as a draft,
+            // but not returned by published-record queries.
+            var draftRequest = new OrganizationRequest("RetrieveUnpublished")
+            {
+                Parameters =
+                {
+                    ["Target"] = new EntityReference("savedquery", sqId),
+                    ["ColumnSet"] = new ColumnSet(true)
+                }
+            };
+            var draft = (Entity)service.Execute(draftRequest).Results["Entity"];
+            Assert.Equal(sqId, draft.Id);
+
+            var publishedQuery = service.RetrieveMultiple(new QueryExpression("savedquery") { ColumnSet = new ColumnSet(true) });
+            Assert.Empty(publishedQuery.Entities);
         }
 
         [Fact]

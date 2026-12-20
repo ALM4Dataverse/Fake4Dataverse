@@ -521,7 +521,8 @@ namespace Fake4Dataverse
         /// Registers an entity type as solution-aware. Solution-aware entities have a
         /// <c>componentstate</c> column; created and updated records are staged in the
         /// unpublished store until published via <c>PublishXmlRequest</c> or <c>PublishAllXmlRequest</c>.
-        /// Normal <c>Retrieve</c> and <c>RetrieveMultiple</c> return only published records;
+        /// <c>RetrieveMultiple</c> returns only published records; single-record <c>Retrieve</c>
+        /// falls back to the unpublished draft when no published version exists.
         /// <c>RetrieveUnpublishedRequest</c> and <c>RetrieveUnpublishedMultipleRequest</c> return
         /// only unpublished records. <c>Delete</c> removes from both stores.
         /// </summary>

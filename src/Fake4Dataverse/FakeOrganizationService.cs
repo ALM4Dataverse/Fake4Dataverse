@@ -294,9 +294,23 @@ namespace Fake4Dataverse
         {
             if (!UseSystemContext)
                 _environment.Security.CheckPrivilege(CallerId, entityName, PrivilegeType.Read);
-            // Only the published store is consulted: unpublished-only records must surface as
-            // not-found (0x80040217), matching real Dataverse. Drafts are read via RetrieveUnpublished.
-            var entity = _environment.Store.Retrieve(entityName, id, columnSet);
+            Entity entity;
+            try
+            {
+                entity = _environment.Store.Retrieve(entityName, id, columnSet);
+            }
+            catch (System.ServiceModel.FaultException<OrganizationServiceFault> ex)
+                when (ex.Detail?.ErrorCode == DataverseFault.ObjectDoesNotExist
+                      && _environment.IsSolutionAwareEntity(entityName)
+                      && _environment.UnpublishedRecords.Store.Exists(entityName, id))
+            {
+                // A solution-aware record created through the SDK is immediately retrievable
+                // in real Dataverse, even though it is staged as unpublished until published.
+                // Fall back to the unpublished store when no published version exists. Queries
+                // (RetrieveMultiple) return only published records, and RetrieveUnpublished
+                // reads drafts directly.
+                entity = _environment.UnpublishedRecords.Store.Retrieve(entityName, id, columnSet);
+            }
             if (!UseSystemContext)
             {
                 var ownerId = entity.GetAttributeValue<EntityReference>("ownerid")?.Id;
