@@ -4,6 +4,14 @@ using Microsoft.Xrm.Sdk.Messages;
 
 namespace Fake4Dataverse.Handlers
 {
+    /// <summary>
+    /// Handles <see cref="ExecuteAsyncRequest"/> by executing the inner request and returning a completed async job record.
+    /// </summary>
+    /// <remarks>
+    /// <para><strong>Fidelity:</strong> Full</para>
+    /// <para>The inner request is executed immediately and represented by a completed <c>asyncoperation</c> record whose ID is returned via <c>AsyncJobId</c>.</para>
+    /// <para><strong>Configuration:</strong> None — behavior is unconditional.</para>
+    /// </remarks>
     internal sealed class ExecuteAsyncRequestHandler : IOrganizationRequestHandler
     {
         public bool CanHandle(OrganizationRequest request) =>
@@ -19,8 +27,13 @@ namespace Fake4Dataverse.Handlers
                 service.Execute(asyncRequest.Request);
             }
 
+            var asyncJobId = AsyncOperationHelper.CreateCompletedAsyncOperation(
+                service,
+                "Execute Async",
+                asyncRequest.Request?.RequestName ?? "ExecuteAsync");
+
             var response = new ExecuteAsyncResponse();
-            response.Results["AsyncJobId"] = Guid.NewGuid();
+            response.Results["AsyncJobId"] = asyncJobId;
             return response;
         }
     }

@@ -486,7 +486,7 @@ namespace Fake4Dataverse
                 if (other == null || Values.Count != other.Values.Count) return false;
                 for (int i = 0; i < Values.Count; i++)
                 {
-                    if (!Equals(Values[i], other.Values[i])) return false;
+                    if (!GroupValueEquals(Values[i], other.Values[i])) return false;
                 }
                 return true;
             }
@@ -499,9 +499,23 @@ namespace Fake4Dataverse
                 {
                     int hash = 17;
                     foreach (var v in Values)
-                        hash = hash * 31 + (v?.GetHashCode() ?? 0);
+                        hash = hash * 31 + GroupValueHashCode(v);
                     return hash;
                 }
+            }
+
+            private static bool GroupValueEquals(object? a, object? b)
+            {
+                if (a is string sa && b is string sb)
+                    return string.Equals(sa, sb, StringComparison.OrdinalIgnoreCase);
+                return Equals(a, b);
+            }
+
+            private static int GroupValueHashCode(object? value)
+            {
+                if (value is string s)
+                    return StringComparer.OrdinalIgnoreCase.GetHashCode(s);
+                return value?.GetHashCode() ?? 0;
             }
         }
     }

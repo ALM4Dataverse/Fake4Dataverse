@@ -1,6 +1,7 @@
 using System;
 using System.ServiceModel;
 using Microsoft.Xrm.Sdk;
+using Microsoft.Xrm.Sdk.Messages;
 using Microsoft.Xrm.Sdk.Query;
 using Xunit;
 
@@ -269,6 +270,53 @@ namespace Fake4Dataverse.Tests
             var assocQuery = new QueryExpression("association_contact_account") { ColumnSet = new ColumnSet(true) };
             var result = service.RetrieveMultiple(assocQuery);
             Assert.Single(result.Entities);
+        }
+
+        [Fact]
+        public void AssociateRequest_CreatesRelationshipRecord()
+        {
+            var env = new FakeDataverseEnvironment();
+            var service = env.CreateOrganizationService();
+            var accountId = service.Create(new Entity("account") { ["name"] = "Contoso" });
+            var contactId = service.Create(new Entity("contact") { ["lastname"] = "Doe" });
+
+            service.Execute(new AssociateRequest
+            {
+                Target = new EntityReference("account", accountId),
+                Relationship = new Relationship("account_contacts"),
+                RelatedEntities = new EntityReferenceCollection { new EntityReference("contact", contactId) }
+            });
+
+            var associations = service.RetrieveMultiple(
+                new QueryExpression("association_account_contacts") { ColumnSet = new ColumnSet(true) });
+            Assert.Single(associations.Entities);
+        }
+
+        [Fact]
+        public void DisassociateRequest_RemovesRelationshipRecord()
+        {
+            var env = new FakeDataverseEnvironment();
+            var service = env.CreateOrganizationService();
+            var accountId = service.Create(new Entity("account") { ["name"] = "Contoso" });
+            var contactId = service.Create(new Entity("contact") { ["lastname"] = "Doe" });
+
+            service.Execute(new AssociateRequest
+            {
+                Target = new EntityReference("account", accountId),
+                Relationship = new Relationship("account_contacts"),
+                RelatedEntities = new EntityReferenceCollection { new EntityReference("contact", contactId) }
+            });
+
+            service.Execute(new DisassociateRequest
+            {
+                Target = new EntityReference("account", accountId),
+                Relationship = new Relationship("account_contacts"),
+                RelatedEntities = new EntityReferenceCollection { new EntityReference("contact", contactId) }
+            });
+
+            var associations = service.RetrieveMultiple(
+                new QueryExpression("association_account_contacts") { ColumnSet = new ColumnSet(true) });
+            Assert.Empty(associations.Entities);
         }
     }
 }

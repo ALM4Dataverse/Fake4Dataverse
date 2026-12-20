@@ -3,6 +3,14 @@ using Microsoft.Xrm.Sdk.Messages;
 
 namespace Fake4Dataverse.Handlers
 {
+    /// <summary>
+    /// Handles <see cref="IsDataEncryptionActiveRequest"/> — returns whether organization-level field-level encryption is active.
+    /// </summary>
+    /// <remarks>
+    /// <para><strong>Fidelity:</strong> Stub</para>
+    /// <para>Always returns <see langword="false"/>. Real Dataverse reflects the actual encryption configuration.</para>
+    /// <para><strong>Configuration:</strong> None — behavior is unconditional.</para>
+    /// </remarks>
     internal sealed class IsDataEncryptionActiveRequestHandler : IOrganizationRequestHandler
     {
         public bool CanHandle(OrganizationRequest request) =>

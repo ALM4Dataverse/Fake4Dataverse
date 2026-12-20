@@ -1,286 +1,425 @@
-# Request Handlers Reference
+# Request Handler Reference
 
-Fake4Dataverse includes **100+ built-in request handlers** covering CRUD, metadata,
-security, file operations, and more. Most standard Dataverse SDK requests work
-out of the box via `service.Execute(request)`.
+This reference compares Dataverse SDK request types with Fake4Dataverse handler support.
 
-## How Execute Works
+Fake4Dataverse includes **245 implemented** request handlers out of **392** discovered SDK request types.
+Of those, **110** are stubs and **147** are currently not implemented.
 
-When you call `service.Execute(request)`, the
-`OrganizationRequestHandlerRegistry` walks through registered handlers in
-reverse order (last registered wins) and dispatches to the first handler whose
-`CanHandle` method returns `true`.
+## Microsoft.Crm.Sdk.Messages
 
-Each handler implements `IOrganizationRequestHandler`:
+| Request Type | Request Name | Status | Fidelity | Description |
+|---|---|---|---|---|
+| `AddAppComponentsRequest` | `AddAppComponents` | ❌ Not implemented | — | — |
+| `AddChannelAccessProfilePrivilegesRequest` | `AddChannelAccessProfilePrivileges` | ❌ Not implemented | — | — |
+| `AddItemCampaignActivityRequest` | `AddItemCampaignActivity` | ✅ Implemented | Stub | — |
+| `AddItemCampaignRequest` | `AddItemCampaign` | ✅ Implemented | Stub | — |
+| `AddListMembersListRequest` | `AddListMembersList` | ✅ Implemented | Partial | — |
+| `AddMemberListRequest` | `AddMemberList` | ✅ Implemented | Stub | — |
+| `AddMembersTeamRequest` | `AddMembersTeam` | ✅ Implemented | Partial | — |
+| `AddPrincipalToQueueRequest` | `AddPrincipalToQueue` | ✅ Implemented | Stub | — |
+| `AddPrivilegesRoleRequest` | `AddPrivilegesRole` | ✅ Implemented | Stub | — |
+| `AddProductToKitRequest` | `AddProductToKit` | ❌ Not implemented | — | — |
+| `AddRecurrenceRequest` | `AddRecurrence` | ❌ Not implemented | — | — |
+| `AddSolutionComponentRequest` | `AddSolutionComponent` | ✅ Implemented | Stub | — |
+| `AddSubstituteProductRequest` | `AddSubstituteProduct` | ✅ Implemented | Stub | — |
+| `AddToQueueRequest` | `AddToQueue` | ✅ Implemented | Partial | — |
+| `AddUserToRecordTeamRequest` | `AddUserToRecordTeam` | ✅ Implemented | Partial | — |
+| `ApplyRecordCreationAndUpdateRuleRequest` | `ApplyRecordCreationAndUpdateRule` | ❌ Not implemented | — | — |
+| `ApplyRoutingRuleRequest` | `ApplyRoutingRule` | ❌ Not implemented | — | — |
+| `AssignRequest` | `Assign` | ✅ Implemented | Full | — |
+| `AssociateEntitiesRequest` | `AssociateEntities` | ❌ Not implemented | — | — |
+| `AutoMapEntityRequest` | `AutoMapEntity` | ❌ Not implemented | — | — |
+| `BackgroundSendEmailRequest` | `BackgroundSendEmail` | ✅ Implemented | Full | — |
+| `BookRequest` | `Book` | ❌ Not implemented | — | — |
+| `BulkDeleteRequest` | `BulkDelete` | ✅ Implemented | Partial | — |
+| `BulkDetectDuplicatesRequest` | `BulkDetectDuplicates` | ✅ Implemented | Stub | — |
+| `CalculateActualValueOpportunityRequest` | `CalculateActualValueOpportunity` | ✅ Implemented | Stub | — |
+| `CalculatePriceRequest` | `CalculatePrice` | ❌ Not implemented | — | — |
+| `CalculateRollupFieldRequest` | `CalculateRollupField` | ✅ Implemented | Partial | — |
+| `CalculateTotalTimeIncidentRequest` | `CalculateTotalTimeIncident` | ✅ Implemented | Stub | — |
+| `CancelContractRequest` | `CancelContract` | ✅ Implemented | Stub | — |
+| `CancelSalesOrderRequest` | `CancelSalesOrder` | ✅ Implemented | Full | — |
+| `CheckIncomingEmailRequest` | `CheckIncomingEmail` | ✅ Implemented | Partial | — |
+| `CheckPromoteEmailRequest` | `CheckPromoteEmail` | ✅ Implemented | Partial | — |
+| `CloneAsPatchRequest` | `CloneAsPatch` | ❌ Not implemented | — | — |
+| `CloneAsSolutionRequest` | `CloneAsSolution` | ❌ Not implemented | — | — |
+| `CloneContractRequest` | `CloneContract` | ✅ Implemented | Stub | — |
+| `CloneMobileOfflineProfileRequest` | `CloneMobileOfflineProfile` | ❌ Not implemented | — | — |
+| `CloneProductRequest` | `CloneProduct` | ✅ Implemented | Stub | — |
+| `CloseIncidentRequest` | `CloseIncident` | ✅ Implemented | Full | — |
+| `CloseQuoteRequest` | `CloseQuote` | ✅ Implemented | Full | — |
+| `CommitAnnotationBlocksUploadRequest` | `CommitAnnotationBlocksUpload` | ✅ Implemented | Partial | — |
+| `CommitAttachmentBlocksUploadRequest` | `CommitAttachmentBlocksUpload` | ✅ Implemented | Partial | — |
+| `CommitFileBlocksUploadRequest` | `CommitFileBlocksUpload` | ✅ Implemented | Partial | — |
+| `CompoundCreateRequest` | `CompoundCreate` | ❌ Not implemented | — | — |
+| `CompoundUpdateDuplicateDetectionRuleRequest` | `CompoundUpdateDuplicateDetectionRule` | ❌ Not implemented | — | — |
+| `CompoundUpdateRequest` | `CompoundUpdate` | ❌ Not implemented | — | — |
+| `ConvertKitToProductRequest` | `ConvertKitToProduct` | ❌ Not implemented | — | — |
+| `ConvertOwnerTeamToAccessTeamRequest` | `ConvertOwnerTeamToAccessTeam` | ✅ Implemented | Stub | — |
+| `ConvertProductToKitRequest` | `ConvertProductToKit` | ❌ Not implemented | — | — |
+| `ConvertQuoteToSalesOrderRequest` | `ConvertQuoteToSalesOrder` | ✅ Implemented | Partial | — |
+| `ConvertSalesOrderToInvoiceRequest` | `ConvertSalesOrderToInvoice` | ✅ Implemented | Partial | — |
+| `CopyCampaignRequest` | `CopyCampaign` | ✅ Implemented | Stub | — |
+| `CopyCampaignResponseRequest` | `CopyCampaignResponse` | ✅ Implemented | Stub | — |
+| `CopyDynamicListToStaticRequest` | `CopyDynamicListToStatic` | ✅ Implemented | Stub | — |
+| `CopyMembersListRequest` | `CopyMembersList` | ✅ Implemented | Stub | — |
+| `CopySystemFormRequest` | `CopySystemForm` | ❌ Not implemented | — | — |
+| `CreateActivitiesListRequest` | `CreateActivitiesList` | ❌ Not implemented | — | — |
+| `CreateExceptionRequest` | `CreateException` | ❌ Not implemented | — | — |
+| `CreateInstanceRequest` | `CreateInstance` | ❌ Not implemented | — | — |
+| `CreateKnowledgeArticleTranslationRequest` | `CreateKnowledgeArticleTranslation` | ✅ Implemented | Stub | — |
+| `CreateKnowledgeArticleVersionRequest` | `CreateKnowledgeArticleVersion` | ✅ Implemented | Stub | — |
+| `CreatePolymorphicLookupAttributeRequest` | `CreatePolymorphicLookupAttribute` | ❌ Not implemented | — | — |
+| `CreateWorkflowFromTemplateRequest` | `CreateWorkflowFromTemplate` | ❌ Not implemented | — | — |
+| `DeleteAndPromoteAsyncRequest` | `DeleteAndPromoteAsync` | ❌ Not implemented | — | — |
+| `DeleteAndPromoteRequest` | `DeleteAndPromote` | ❌ Not implemented | — | — |
+| `DeleteAuditDataRequest` | `DeleteAuditData` | ✅ Implemented | Stub | — |
+| `DeleteFileRequest` | `DeleteFile` | ✅ Implemented | Partial | — |
+| `DeleteOpenInstancesRequest` | `DeleteOpenInstances` | ❌ Not implemented | — | — |
+| `DeleteRecordChangeHistoryRequest` | `DeleteRecordChangeHistory` | ✅ Implemented | Stub | — |
+| `DeliverImmediatePromoteEmailRequest` | `DeliverImmediatePromoteEmail` | ❌ Not implemented | — | — |
+| `DeliverIncomingEmailRequest` | `DeliverIncomingEmail` | ❌ Not implemented | — | — |
+| `DeliverPromoteEmailRequest` | `DeliverPromoteEmail` | ❌ Not implemented | — | — |
+| `DeprovisionLanguageRequest` | `DeprovisionLanguage` | ❌ Not implemented | — | — |
+| `DisassociateEntitiesRequest` | `DisassociateEntities` | ❌ Not implemented | — | — |
+| `DistributeCampaignActivityRequest` | `DistributeCampaignActivity` | ❌ Not implemented | — | — |
+| `DownloadBlockRequest` | `DownloadBlock` | ✅ Implemented | Partial | — |
+| `DownloadReportDefinitionRequest` | `DownloadReportDefinition` | ❌ Not implemented | — | — |
+| `DownloadSolutionExportDataRequest` | `DownloadSolutionExportData` | ❌ Not implemented | — | — |
+| `ExecuteByIdSavedQueryRequest` | `ExecuteByIdSavedQuery` | ✅ Implemented | Partial | — |
+| `ExecuteByIdUserQueryRequest` | `ExecuteByIdUserQuery` | ✅ Implemented | Partial | — |
+| `ExecuteFetchRequest` | `ExecuteFetch` | ✅ Implemented | Partial | — |
+| `ExecuteWorkflowRequest` | `ExecuteWorkflow` | ✅ Implemented | Stub | — |
+| `ExpandCalendarRequest` | `ExpandCalendar` | ❌ Not implemented | — | — |
+| `ExportFieldTranslationRequest` | `ExportFieldTranslation` | ❌ Not implemented | — | — |
+| `ExportMappingsImportMapRequest` | `ExportMappingsImportMap` | ❌ Not implemented | — | — |
+| `ExportSolutionAsyncRequest` | `ExportSolutionAsync` | ❌ Not implemented | — | — |
+| `ExportSolutionRequest` | `ExportSolution` | ❌ Not implemented | — | — |
+| `ExportTranslationRequest` | `ExportTranslation` | ❌ Not implemented | — | — |
+| `FetchXmlToQueryExpressionRequest` | `FetchXmlToQueryExpression` | ✅ Implemented | Partial | — |
+| `FindParentResourceGroupRequest` | `FindParentResourceGroup` | ❌ Not implemented | — | — |
+| `FormatAddressRequest` | `FormatAddress` | ✅ Implemented | Stub | — |
+| `FulfillSalesOrderRequest` | `FulfillSalesOrder` | ✅ Implemented | Full | — |
+| `FullTextSearchKnowledgeArticleRequest` | `FullTextSearchKnowledgeArticle` | ❌ Not implemented | — | — |
+| `GenerateInvoiceFromOpportunityRequest` | `GenerateInvoiceFromOpportunity` | ✅ Implemented | Partial | — |
+| `GenerateQuoteFromOpportunityRequest` | `GenerateQuoteFromOpportunity` | ✅ Implemented | Partial | — |
+| `GenerateSalesOrderFromOpportunityRequest` | `GenerateSalesOrderFromOpportunity` | ✅ Implemented | Partial | — |
+| `GenerateSharedLinkRequest` | `GenerateSharedLink` | ❌ Not implemented | — | — |
+| `GenerateSocialProfileRequest` | `GenerateSocialProfile` | ❌ Not implemented | — | — |
+| `GetAllTimeZonesWithDisplayNameRequest` | `GetAllTimeZonesWithDisplayName` | ✅ Implemented | Stub | — |
+| `GetAutoNumberSeedRequest` | `GetAutoNumberSeed` | ✅ Implemented | Partial | — |
+| `GetDecryptionKeyRequest` | `GetDecryptionKey` | ❌ Not implemented | — | — |
+| `GetDefaultPriceLevelRequest` | `GetDefaultPriceLevel` | ✅ Implemented | Stub | — |
+| `GetDistinctValuesImportFileRequest` | `GetDistinctValuesImportFile` | ❌ Not implemented | — | — |
+| `GetFileSasUrlRequest` | `GetFileSasUrl` | ✅ Implemented | Stub | — |
+| `GetHeaderColumnsImportFileRequest` | `GetHeaderColumnsImportFile` | ❌ Not implemented | — | — |
+| `GetInvoiceProductsFromOpportunityRequest` | `GetInvoiceProductsFromOpportunity` | ✅ Implemented | Stub | — |
+| `GetNextAutoNumberValueRequest` | `GetNextAutoNumberValue` | ✅ Implemented | Partial | — |
+| `GetPreferredSolutionRequest` | `GetPreferredSolution` | ❌ Not implemented | — | — |
+| `GetQuantityDecimalRequest` | `GetQuantityDecimal` | ✅ Implemented | Stub | — |
+| `GetQuoteProductsFromOpportunityRequest` | `GetQuoteProductsFromOpportunity` | ✅ Implemented | Stub | — |
+| `GetReportHistoryLimitRequest` | `GetReportHistoryLimit` | ✅ Implemented | Stub | — |
+| `GetSalesOrderProductsFromOpportunityRequest` | `GetSalesOrderProductsFromOpportunity` | ✅ Implemented | Stub | — |
+| `GetTimeZoneCodeByLocalizedNameRequest` | `GetTimeZoneCodeByLocalizedName` | ✅ Implemented | Stub | — |
+| `GetTrackingTokenEmailRequest` | `GetTrackingTokenEmail` | ✅ Implemented | Partial | — |
+| `GrantAccessRequest` | `GrantAccess` | ✅ Implemented | Full | — |
+| `GrantAccessUsingSharedLinkRequest` | `GrantAccessUsingSharedLink` | ❌ Not implemented | — | — |
+| `ImmediateBookRequest` | `ImmediateBook` | ❌ Not implemented | — | — |
+| `ImportCardTypeSchemaRequest` | `ImportCardTypeSchema` | ❌ Not implemented | — | — |
+| `ImportFieldTranslationRequest` | `ImportFieldTranslation` | ❌ Not implemented | — | — |
+| `ImportMappingsImportMapRequest` | `ImportMappingsImportMap` | ❌ Not implemented | — | — |
+| `ImportRecordsImportRequest` | `ImportRecordsImport` | ❌ Not implemented | — | — |
+| `ImportSolutionAsyncRequest` | `ImportSolutionAsync` | ❌ Not implemented | — | — |
+| `ImportSolutionRequest` | `ImportSolution` | ❌ Not implemented | — | — |
+| `ImportSolutionsRequest` | `ImportSolutions` | ❌ Not implemented | — | — |
+| `ImportTranslationAsyncRequest` | `ImportTranslationAsync` | ❌ Not implemented | — | — |
+| `ImportTranslationRequest` | `ImportTranslation` | ❌ Not implemented | — | — |
+| `IncrementKnowledgeArticleViewCountRequest` | `IncrementKnowledgeArticleViewCount` | ✅ Implemented | Stub | — |
+| `InitializeAnnotationBlocksDownloadRequest` | `InitializeAnnotationBlocksDownload` | ✅ Implemented | Partial | — |
+| `InitializeAnnotationBlocksUploadRequest` | `InitializeAnnotationBlocksUpload` | ✅ Implemented | Partial | — |
+| `InitializeAttachmentBlocksDownloadRequest` | `InitializeAttachmentBlocksDownload` | ✅ Implemented | Partial | — |
+| `InitializeAttachmentBlocksUploadRequest` | `InitializeAttachmentBlocksUpload` | ✅ Implemented | Partial | — |
+| `InitializeFileBlocksDownloadRequest` | `InitializeFileBlocksDownload` | ✅ Implemented | Partial | — |
+| `InitializeFileBlocksUploadRequest` | `InitializeFileBlocksUpload` | ✅ Implemented | Full | — |
+| `InitializeFromRequest` | `InitializeFrom` | ✅ Implemented | Partial | — |
+| `InitializeModernFlowFromAsyncWorkflowRequest` | `InitializeModernFlowFromAsyncWorkflow` | ❌ Not implemented | — | — |
+| `InstallSampleDataRequest` | `InstallSampleData` | ❌ Not implemented | — | — |
+| `InstantiateFiltersRequest` | `InstantiateFilters` | ❌ Not implemented | — | — |
+| `InstantiateTemplateRequest` | `InstantiateTemplate` | ✅ Implemented | Full | — |
+| `IsBackOfficeInstalledRequest` | `IsBackOfficeInstalled` | ✅ Implemented | Stub | — |
+| `IsComponentCustomizableRequest` | `IsComponentCustomizable` | ✅ Implemented | Stub | — |
+| `IsValidStateTransitionRequest` | `IsValidStateTransition` | ✅ Implemented | Full | — |
+| `LocalTimeFromUtcTimeRequest` | `LocalTimeFromUtcTime` | ✅ Implemented | Stub | — |
+| `LockInvoicePricingRequest` | `LockInvoicePricing` | ✅ Implemented | Full | — |
+| `LockSalesOrderPricingRequest` | `LockSalesOrderPricing` | ✅ Implemented | Full | — |
+| `LoseOpportunityRequest` | `LoseOpportunity` | ✅ Implemented | Full | — |
+| `MakeAvailableToOrganizationReportRequest` | `MakeAvailableToOrganizationReport` | ❌ Not implemented | — | — |
+| `MakeAvailableToOrganizationTemplateRequest` | `MakeAvailableToOrganizationTemplate` | ✅ Implemented | Stub | — |
+| `MakeUnavailableToOrganizationReportRequest` | `MakeUnavailableToOrganizationReport` | ❌ Not implemented | — | — |
+| `MakeUnavailableToOrganizationTemplateRequest` | `MakeUnavailableToOrganizationTemplate` | ✅ Implemented | Stub | — |
+| `MergeRequest` | `Merge` | ✅ Implemented | Partial | — |
+| `ModifyAccessRequest` | `ModifyAccess` | ✅ Implemented | Full | — |
+| `ParseImportRequest` | `ParseImport` | ❌ Not implemented | — | — |
+| `PickFromQueueRequest` | `PickFromQueue` | ✅ Implemented | Partial | — |
+| `PreferredSolutionUsedByRequest` | `PreferredSolutionUsedBy` | ❌ Not implemented | — | — |
+| `ProcessInboundEmailRequest` | `ProcessInboundEmail` | ❌ Not implemented | — | — |
+| `PropagateByExpressionRequest` | `PropagateByExpression` | ❌ Not implemented | — | — |
+| `ProvisionLanguageAsyncRequest` | `ProvisionLanguageAsync` | ❌ Not implemented | — | — |
+| `ProvisionLanguageRequest` | `ProvisionLanguage` | ❌ Not implemented | — | — |
+| `PublishAllXmlAsyncRequest` | `PublishAllXmlAsync` | ✅ Implemented | ? | — |
+| `PublishAllXmlRequest` | `PublishAllXml` | ✅ Implemented | ? | — |
+| `PublishDuplicateRuleRequest` | `PublishDuplicateRule` | ✅ Implemented | Stub | — |
+| `PublishProductHierarchyRequest` | `PublishProductHierarchy` | ✅ Implemented | Stub | — |
+| `PublishThemeRequest` | `PublishTheme` | ✅ Implemented | Stub | — |
+| `PublishXmlRequest` | `PublishXml` | ✅ Implemented | ? | — |
+| `QualifyLeadRequest` | `QualifyLead` | ✅ Implemented | Full | — |
+| `QualifyMemberListRequest` | `QualifyMemberList` | ✅ Implemented | Stub | — |
+| `QueryExpressionToFetchXmlRequest` | `QueryExpressionToFetchXml` | ✅ Implemented | Partial | — |
+| `QueryMultipleSchedulesRequest` | `QueryMultipleSchedules` | ❌ Not implemented | — | — |
+| `QueryScheduleRequest` | `QuerySchedule` | ❌ Not implemented | — | — |
+| `QueueUpdateRibbonClientMetadataRequest` | `QueueUpdateRibbonClientMetadata` | ❌ Not implemented | — | — |
+| `ReassignObjectsOwnerRequest` | `ReassignObjectsOwner` | ✅ Implemented | Stub | — |
+| `ReassignObjectsSystemUserRequest` | `ReassignObjectsSystemUser` | ✅ Implemented | Stub | — |
+| `RecalculateRequest` | `Recalculate` | ✅ Implemented | Partial | — |
+| `ReleaseToQueueRequest` | `ReleaseToQueue` | ✅ Implemented | Partial | — |
+| `RemoveAppComponentsRequest` | `RemoveAppComponents` | ❌ Not implemented | — | — |
+| `RemoveFromQueueRequest` | `RemoveFromQueue` | ✅ Implemented | Partial | — |
+| `RemoveItemCampaignActivityRequest` | `RemoveItemCampaignActivity` | ✅ Implemented | Stub | — |
+| `RemoveItemCampaignRequest` | `RemoveItemCampaign` | ✅ Implemented | Stub | — |
+| `RemoveMemberListRequest` | `RemoveMemberList` | ✅ Implemented | Partial | — |
+| `RemoveMembersTeamRequest` | `RemoveMembersTeam` | ✅ Implemented | Partial | — |
+| `RemoveParentRequest` | `RemoveParent` | ✅ Implemented | Full | — |
+| `RemovePrivilegeRoleRequest` | `RemovePrivilegeRole` | ✅ Implemented | Stub | — |
+| `RemoveProductFromKitRequest` | `RemoveProductFromKit` | ❌ Not implemented | — | — |
+| `RemoveRelatedRequest` | `RemoveRelated` | ❌ Not implemented | — | — |
+| `RemoveSolutionComponentRequest` | `RemoveSolutionComponent` | ✅ Implemented | Stub | — |
+| `RemoveSubstituteProductRequest` | `RemoveSubstituteProduct` | ✅ Implemented | Stub | — |
+| `RemoveUserFromRecordTeamRequest` | `RemoveUserFromRecordTeam` | ✅ Implemented | Partial | — |
+| `RenewContractRequest` | `RenewContract` | ✅ Implemented | Partial | — |
+| `RenewEntitlementRequest` | `RenewEntitlement` | ✅ Implemented | Stub | — |
+| `ReplacePrivilegesRoleRequest` | `ReplacePrivilegesRole` | ✅ Implemented | Stub | — |
+| `RescheduleRequest` | `Reschedule` | ✅ Implemented | Partial | — |
+| `ResetUserFiltersRequest` | `ResetUserFilters` | ❌ Not implemented | — | — |
+| `RetrieveAadUserPrivilegesRequest` | `RetrieveAadUserPrivileges` | ❌ Not implemented | — | — |
+| `RetrieveAadUserRolesRequest` | `RetrieveAadUserRoles` | ❌ Not implemented | — | — |
+| `RetrieveAadUserSetOfPrivilegesByIdsRequest` | `RetrieveAadUserSetOfPrivilegesByIds` | ❌ Not implemented | — | — |
+| `RetrieveAadUserSetOfPrivilegesByNamesRequest` | `RetrieveAadUserSetOfPrivilegesByNames` | ❌ Not implemented | — | — |
+| `RetrieveAbsoluteAndSiteCollectionUrlRequest` | `RetrieveAbsoluteAndSiteCollectionUrl` | ❌ Not implemented | — | — |
+| `RetrieveActivePathRequest` | `RetrieveActivePath` | ❌ Not implemented | — | — |
+| `RetrieveAllChildUsersSystemUserRequest` | `RetrieveAllChildUsersSystemUser` | ✅ Implemented | Stub | — |
+| `RetrieveAnalyticsStoreDetailsRequest` | `RetrieveAnalyticsStoreDetails` | ❌ Not implemented | — | — |
+| `RetrieveAppComponentsRequest` | `RetrieveAppComponents` | ❌ Not implemented | — | — |
+| `RetrieveApplicationRibbonRequest` | `RetrieveApplicationRibbon` | ❌ Not implemented | — | — |
+| `RetrieveAttributeChangeHistoryRequest` | `RetrieveAttributeChangeHistory` | ✅ Implemented | Stub | — |
+| `RetrieveAuditDetailsRequest` | `RetrieveAuditDetails` | ✅ Implemented | Stub | — |
+| `RetrieveAuditPartitionListRequest` | `RetrieveAuditPartitionList` | ✅ Implemented | Stub | — |
+| `RetrieveAvailableLanguagesRequest` | `RetrieveAvailableLanguages` | ✅ Implemented | Stub | — |
+| `RetrieveBusinessHierarchyBusinessUnitRequest` | `RetrieveBusinessHierarchyBusinessUnit` | ✅ Implemented | Stub | — |
+| `RetrieveByGroupResourceRequest` | `RetrieveByGroupResource` | ❌ Not implemented | — | — |
+| `RetrieveByResourceResourceGroupRequest` | `RetrieveByResourceResourceGroup` | ❌ Not implemented | — | — |
+| `RetrieveByResourcesServiceRequest` | `RetrieveByResourcesService` | ❌ Not implemented | — | — |
+| `RetrieveByTopIncidentProductKbArticleRequest` | `RetrieveByTopIncidentProductKbArticle` | ❌ Not implemented | — | — |
+| `RetrieveByTopIncidentSubjectKbArticleRequest` | `RetrieveByTopIncidentSubjectKbArticle` | ❌ Not implemented | — | — |
+| `RetrieveChannelAccessProfilePrivilegesRequest` | `RetrieveChannelAccessProfilePrivileges` | ❌ Not implemented | — | — |
+| `RetrieveCurrentOrganizationRequest` | `RetrieveCurrentOrganization` | ✅ Implemented | Full | — |
+| `RetrieveDependenciesForDeleteRequest` | `RetrieveDependenciesForDelete` | ❌ Not implemented | — | — |
+| `RetrieveDependenciesForUninstallRequest` | `RetrieveDependenciesForUninstall` | ❌ Not implemented | — | — |
+| `RetrieveDependentComponentsRequest` | `RetrieveDependentComponents` | ❌ Not implemented | — | — |
+| `RetrieveDeploymentLicenseTypeRequest` | `RetrieveDeploymentLicenseType` | ✅ Implemented | Stub | — |
+| `RetrieveDeprovisionedLanguagesRequest` | `RetrieveDeprovisionedLanguages` | ❌ Not implemented | — | — |
+| `RetrieveDuplicatesRequest` | `RetrieveDuplicates` | ✅ Implemented | Stub | — |
+| `RetrieveEntityRibbonRequest` | `RetrieveEntityRibbon` | ❌ Not implemented | — | — |
+| `RetrieveExchangeAppointmentsRequest` | `RetrieveExchangeAppointments` | ❌ Not implemented | — | — |
+| `RetrieveExchangeRateRequest` | `RetrieveExchangeRate` | ✅ Implemented | Full | — |
+| `RetrieveFeatureControlSettingRequest` | `RetrieveFeatureControlSetting` | ✅ Implemented | Stub | — |
+| `RetrieveFeatureControlSettingsByNamespaceRequest` | `RetrieveFeatureControlSettingsByNamespace` | ✅ Implemented | Stub | — |
+| `RetrieveFeatureControlSettingsRequest` | `RetrieveFeatureControlSettings` | ✅ Implemented | Stub | — |
+| `RetrieveFilteredFormsRequest` | `RetrieveFilteredForms` | ❌ Not implemented | — | — |
+| `RetrieveFormattedImportJobResultsRequest` | `RetrieveFormattedImportJobResults` | ❌ Not implemented | — | — |
+| `RetrieveFormXmlRequest` | `RetrieveFormXml` | ❌ Not implemented | — | — |
+| `RetrieveInstalledLanguagePacksRequest` | `RetrieveInstalledLanguagePacks` | ✅ Implemented | Stub | — |
+| `RetrieveInstalledLanguagePackVersionRequest` | `RetrieveInstalledLanguagePackVersion` | ✅ Implemented | Stub | — |
+| `RetrieveLicenseInfoRequest` | `RetrieveLicenseInfo` | ✅ Implemented | Stub | — |
+| `RetrieveLocLabelsRequest` | `RetrieveLocLabels` | ❌ Not implemented | — | — |
+| `RetrieveMailboxTrackingFoldersRequest` | `RetrieveMailboxTrackingFolders` | ❌ Not implemented | — | — |
+| `RetrieveMembersBulkOperationRequest` | `RetrieveMembersBulkOperation` | ❌ Not implemented | — | — |
+| `RetrieveMembersTeamRequest` | `RetrieveMembersTeam` | ✅ Implemented | Partial | — |
+| `RetrieveMissingComponentsRequest` | `RetrieveMissingComponents` | ❌ Not implemented | — | — |
+| `RetrieveMissingDependenciesRequest` | `RetrieveMissingDependencies` | ❌ Not implemented | — | — |
+| `RetrieveOrganizationInfoRequest` | `RetrieveOrganizationInfo` | ✅ Implemented | Stub | — |
+| `RetrieveOrganizationResourcesRequest` | `RetrieveOrganizationResources` | ❌ Not implemented | — | — |
+| `RetrieveParentGroupsResourceGroupRequest` | `RetrieveParentGroupsResourceGroup` | ❌ Not implemented | — | — |
+| `RetrieveParsedDataImportFileRequest` | `RetrieveParsedDataImportFile` | ❌ Not implemented | — | — |
+| `RetrievePersonalWallRequest` | `RetrievePersonalWall` | ❌ Not implemented | — | — |
+| `RetrievePrincipalAccessInfoRequest` | `RetrievePrincipalAccessInfo` | ✅ Implemented | Stub | — |
+| `RetrievePrincipalAccessRequest` | `RetrievePrincipalAccess` | ✅ Implemented | Full | — |
+| `RetrievePrincipalAttributePrivilegesRequest` | `RetrievePrincipalAttributePrivileges` | ❌ Not implemented | — | — |
+| `RetrievePrincipalSyncAttributeMappingsRequest` | `RetrievePrincipalSyncAttributeMappings` | ❌ Not implemented | — | — |
+| `RetrievePrivilegeSetRequest` | `RetrievePrivilegeSet` | ❌ Not implemented | — | — |
+| `RetrieveProcessInstancesRequest` | `RetrieveProcessInstances` | ✅ Implemented | Stub | — |
+| `RetrieveProductPropertiesRequest` | `RetrieveProductProperties` | ✅ Implemented | Stub | — |
+| `RetrieveProvisionedLanguagePackVersionRequest` | `RetrieveProvisionedLanguagePackVersion` | ✅ Implemented | Stub | — |
+| `RetrieveProvisionedLanguagesRequest` | `RetrieveProvisionedLanguages` | ✅ Implemented | Stub | — |
+| `RetrieveRecordChangeHistoryRequest` | `RetrieveRecordChangeHistory` | ✅ Implemented | Stub | — |
+| `RetrieveRecordWallRequest` | `RetrieveRecordWall` | ❌ Not implemented | — | — |
+| `RetrieveRequiredComponentsRequest` | `RetrieveRequiredComponents` | ❌ Not implemented | — | — |
+| `RetrieveRolePrivilegesRoleRequest` | `RetrieveRolePrivilegesRole` | ✅ Implemented | Stub | — |
+| `RetrieveSharedLinksRequest` | `RetrieveSharedLinks` | ❌ Not implemented | — | — |
+| `RetrieveSharedPrincipalsAndAccessRequest` | `RetrieveSharedPrincipalsAndAccess` | ✅ Implemented | Full | — |
+| `RetrieveSubGroupsResourceGroupRequest` | `RetrieveSubGroupsResourceGroup` | ❌ Not implemented | — | — |
+| `RetrieveSubsidiaryTeamsBusinessUnitRequest` | `RetrieveSubsidiaryTeamsBusinessUnit` | ✅ Implemented | Stub | — |
+| `RetrieveSubsidiaryUsersBusinessUnitRequest` | `RetrieveSubsidiaryUsersBusinessUnit` | ✅ Implemented | Stub | — |
+| `RetrieveTeamPrivilegesRequest` | `RetrieveTeamPrivileges` | ✅ Implemented | Stub | — |
+| `RetrieveTeamsSystemUserRequest` | `RetrieveTeamsSystemUser` | ✅ Implemented | Stub | — |
+| `RetrieveTimelineWallRecordsRequest` | `RetrieveTimelineWallRecords` | ❌ Not implemented | — | — |
+| `RetrieveTotalRecordCountRequest` | `RetrieveTotalRecordCount` | ✅ Implemented | Stub | — |
+| `RetrieveUnpublishedMultipleRequest` | `RetrieveUnpublishedMultiple` | ✅ Implemented | ? | — |
+| `RetrieveUnpublishedRequest` | `RetrieveUnpublished` | ✅ Implemented | ? | — |
+| `RetrieveUserLicenseInfoRequest` | `RetrieveUserLicenseInfo` | ✅ Implemented | Stub | — |
+| `RetrieveUserPrivilegeByPrivilegeIdRequest` | `RetrieveUserPrivilegeByPrivilegeId` | ✅ Implemented | Stub | — |
+| `RetrieveUserPrivilegeByPrivilegeNameRequest` | `RetrieveUserPrivilegeByPrivilegeName` | ✅ Implemented | Stub | — |
+| `RetrieveUserPrivilegesRequest` | `RetrieveUserPrivileges` | ✅ Implemented | Partial | — |
+| `RetrieveUserQueuesRequest` | `RetrieveUserQueues` | ✅ Implemented | Partial | — |
+| `RetrieveUserSetOfPrivilegesByIdsRequest` | `RetrieveUserSetOfPrivilegesByIds` | ❌ Not implemented | — | — |
+| `RetrieveUserSetOfPrivilegesByNamesRequest` | `RetrieveUserSetOfPrivilegesByNames` | ❌ Not implemented | — | — |
+| `RetrieveUserSettingsSystemUserRequest` | `RetrieveUserSettingsSystemUser` | ✅ Implemented | Stub | — |
+| `RetrieveUsersPrivilegesThroughTeamsRequest` | `RetrieveUsersPrivilegesThroughTeams` | ✅ Implemented | Stub | — |
+| `RetrieveVersionRequest` | `RetrieveVersion` | ✅ Implemented | Stub | — |
+| `RevertProductRequest` | `RevertProduct` | ✅ Implemented | Stub | — |
+| `ReviseQuoteRequest` | `ReviseQuote` | ✅ Implemented | Full | — |
+| `RevokeAccessRequest` | `RevokeAccess` | ✅ Implemented | Full | — |
+| `RevokeSharedLinkRequest` | `RevokeSharedLink` | ❌ Not implemented | — | — |
+| `RollupRequest` | `Rollup` | ❌ Not implemented | — | — |
+| `RouteToRequest` | `RouteTo` | ✅ Implemented | Partial | — |
+| `SearchByBodyKbArticleRequest` | `SearchByBodyKbArticle` | ❌ Not implemented | — | — |
+| `SearchByKeywordsKbArticleRequest` | `SearchByKeywordsKbArticle` | ❌ Not implemented | — | — |
+| `SearchByTitleKbArticleRequest` | `SearchByTitleKbArticle` | ❌ Not implemented | — | — |
+| `SearchRequest` | `Search` | ❌ Not implemented | — | — |
+| `SendBulkMailRequest` | `SendBulkMail` | ❌ Not implemented | — | — |
+| `SendEmailFromTemplateRequest` | `SendEmailFromTemplate` | ✅ Implemented | Full | — |
+| `SendEmailRequest` | `SendEmail` | ✅ Implemented | Full | — |
+| `SendFaxRequest` | `SendFax` | ✅ Implemented | Full | — |
+| `SendTemplateRequest` | `SendTemplate` | ✅ Implemented | Full | — |
+| `SetAutoNumberSeedRequest` | `SetAutoNumberSeed` | ✅ Implemented | Partial | — |
+| `SetBusinessEquipmentRequest` | `SetBusinessEquipment` | ❌ Not implemented | — | — |
+| `SetBusinessSystemUserRequest` | `SetBusinessSystemUser` | ✅ Implemented | Stub | — |
+| `SetFeatureStatusRequest` | `SetFeatureStatus` | ✅ Implemented | Stub | — |
+| `SetLocLabelsRequest` | `SetLocLabels` | ❌ Not implemented | — | — |
+| `SetParentBusinessUnitRequest` | `SetParentBusinessUnit` | ✅ Implemented | Stub | — |
+| `SetParentSystemUserRequest` | `SetParentSystemUser` | ✅ Implemented | Stub | — |
+| `SetParentTeamRequest` | `SetParentTeam` | ✅ Implemented | Stub | — |
+| `SetPreferredSolutionRequest` | `SetPreferredSolution` | ❌ Not implemented | — | — |
+| `SetProcessRequest` | `SetProcess` | ✅ Implemented | Stub | — |
+| `SetRelatedRequest` | `SetRelated` | ❌ Not implemented | — | — |
+| `SetReportRelatedRequest` | `SetReportRelated` | ❌ Not implemented | — | — |
+| `SetStateRequest` | `SetState` | ✅ Implemented | Full | — |
+| `StageAndUpgradeAsyncRequest` | `StageAndUpgradeAsync` | ❌ Not implemented | — | — |
+| `StageAndUpgradeRequest` | `StageAndUpgrade` | ❌ Not implemented | — | — |
+| `StageSolutionRequest` | `StageSolution` | ❌ Not implemented | — | — |
+| `SyncBulkOperationRequest` | `SyncBulkOperation` | ❌ Not implemented | — | — |
+| `TransformImportRequest` | `TransformImport` | ❌ Not implemented | — | — |
+| `TriggerServiceEndpointCheckRequest` | `TriggerServiceEndpointCheck` | ❌ Not implemented | — | — |
+| `UninstallSampleDataRequest` | `UninstallSampleData` | ❌ Not implemented | — | — |
+| `UninstallSolutionAsyncRequest` | `UninstallSolutionAsync` | ❌ Not implemented | — | — |
+| `UnlockInvoicePricingRequest` | `UnlockInvoicePricing` | ✅ Implemented | Full | — |
+| `UnlockSalesOrderPricingRequest` | `UnlockSalesOrderPricing` | ✅ Implemented | Full | — |
+| `UnpublishDuplicateRuleRequest` | `UnpublishDuplicateRule` | ✅ Implemented | Stub | — |
+| `UpdateFeatureConfigRequest` | `UpdateFeatureConfig` | ✅ Implemented | Stub | — |
+| `UpdateProductPropertiesRequest` | `UpdateProductProperties` | ✅ Implemented | Stub | — |
+| `UpdateRibbonClientMetadataRequest` | `UpdateRibbonClientMetadata` | ❌ Not implemented | — | — |
+| `UpdateSolutionComponentRequest` | `UpdateSolutionComponent` | ❌ Not implemented | — | — |
+| `UpdateUserSettingsSystemUserRequest` | `UpdateUserSettingsSystemUser` | ✅ Implemented | Stub | — |
+| `UploadBlockRequest` | `UploadBlock` | ✅ Implemented | Full | — |
+| `UtcTimeFromLocalTimeRequest` | `UtcTimeFromLocalTime` | ✅ Implemented | Stub | — |
+| `ValidateAppRequest` | `ValidateApp` | ❌ Not implemented | — | — |
+| `ValidateFetchXmlExpressionRequest` | `ValidateFetchXmlExpression` | ✅ Implemented | Stub | — |
+| `ValidateRecurrenceRuleRequest` | `ValidateRecurrenceRule` | ❌ Not implemented | — | — |
+| `ValidateRequest` | `Validate` | ❌ Not implemented | — | — |
+| `ValidateSavedQueryRequest` | `ValidateSavedQuery` | ✅ Implemented | Stub | — |
+| `ValidateUnpublishedRequest` | `ValidateUnpublished` | ❌ Not implemented | — | — |
+| `WhoAmIRequest` | `WhoAmI` | ✅ Implemented | Full | — |
+| `WinOpportunityRequest` | `WinOpportunity` | ✅ Implemented | Full | — |
+| `WinQuoteRequest` | `WinQuote` | ✅ Implemented | Full | — |
 
-```csharp
-public interface IOrganizationRequestHandler
-{
-    bool CanHandle(OrganizationRequest request);
-    OrganizationResponse Handle(OrganizationRequest request, IOrganizationService service);
-}
-```
+## Microsoft.Xrm.Sdk.Messages
 
-You can register additional handlers at any time:
+| Request Type | Request Name | Status | Fidelity | Description |
+|---|---|---|---|---|
+| `AssociateRequest` | `Associate` | ✅ Implemented | Full | — |
+| `CanBeReferencedRequest` | `CanBeReferenced` | ✅ Implemented | Partial | — |
+| `CanBeReferencingRequest` | `CanBeReferencing` | ✅ Implemented | Partial | — |
+| `CanManyToManyRequest` | `CanManyToMany` | ✅ Implemented | Partial | — |
+| `ConvertDateAndTimeBehaviorRequest` | `ConvertDateAndTimeBehavior` | ✅ Implemented | Stub | — |
+| `CreateAsyncJobToRevokeInheritedAccessRequest` | `CreateAsyncJobToRevokeInheritedAccess` | ✅ Implemented | Stub | — |
+| `CreateAttributeRequest` | `CreateAttribute` | ✅ Implemented | Partial | — |
+| `CreateCustomerRelationshipsRequest` | `CreateCustomerRelationships` | ✅ Implemented | Partial | — |
+| `CreateEntityKeyRequest` | `CreateEntityKey` | ✅ Implemented | Partial | — |
+| `CreateEntityRequest` | `CreateEntity` | ✅ Implemented | Partial | — |
+| `CreateManyToManyRequest` | `CreateManyToMany` | ✅ Implemented | Partial | — |
+| `CreateMultipleRequest` | `CreateMultiple` | ✅ Implemented | Full | Organization request for CreateMultiple SDK message. |
+| `CreateOneToManyRequest` | `CreateOneToMany` | ✅ Implemented | Partial | — |
+| `CreateOptionSetRequest` | `CreateOptionSet` | ✅ Implemented | Partial | — |
+| `CreateRequest` | `Create` | ✅ Implemented | Full | — |
+| `DeleteAttributeRequest` | `DeleteAttribute` | ✅ Implemented | Partial | — |
+| `DeleteEntityKeyRequest` | `DeleteEntityKey` | ✅ Implemented | Partial | — |
+| `DeleteEntityRequest` | `DeleteEntity` | ✅ Implemented | Partial | — |
+| `DeleteMultipleRequest` | `DeleteMultiple` | ✅ Implemented | Full | Organization request for DeleteMultiple SDK message. |
+| `DeleteOptionSetRequest` | `DeleteOptionSet` | ✅ Implemented | Partial | — |
+| `DeleteOptionValueRequest` | `DeleteOptionValue` | ✅ Implemented | Partial | — |
+| `DeleteRelationshipRequest` | `DeleteRelationship` | ✅ Implemented | Partial | — |
+| `DeleteRequest` | `Delete` | ✅ Implemented | Full | — |
+| `DisassociateRequest` | `Disassociate` | ✅ Implemented | Full | — |
+| `ExecuteAsyncRequest` | `ExecuteAsync` | ✅ Implemented | Full | — |
+| `ExecuteMultipleRequest` | `ExecuteMultiple` | ✅ Implemented | Full | — |
+| `ExecuteTransactionRequest` | `ExecuteTransaction` | ✅ Implemented | Full | — |
+| `GetValidManyToManyRequest` | `GetValidManyToMany` | ✅ Implemented | Partial | — |
+| `GetValidReferencedEntitiesRequest` | `GetValidReferencedEntities` | ✅ Implemented | Partial | — |
+| `GetValidReferencingEntitiesRequest` | `GetValidReferencingEntities` | ✅ Implemented | Partial | — |
+| `InsertOptionValueRequest` | `InsertOptionValue` | ✅ Implemented | Partial | — |
+| `InsertStatusValueRequest` | `InsertStatusValue` | ✅ Implemented | Stub | — |
+| `IsDataEncryptionActiveRequest` | `IsDataEncryptionActive` | ✅ Implemented | Stub | — |
+| `OrderOptionRequest` | `OrderOption` | ✅ Implemented | Partial | — |
+| `ReactivateEntityKeyRequest` | `ReactivateEntityKey` | ✅ Implemented | Stub | — |
+| `RetrieveAllEntitiesRequest` | `RetrieveAllEntities` | ✅ Implemented | Partial | — |
+| `RetrieveAllManagedPropertiesRequest` | `RetrieveAllManagedProperties` | ✅ Implemented | Stub | — |
+| `RetrieveAllOptionSetsRequest` | `RetrieveAllOptionSets` | ✅ Implemented | Partial | — |
+| `RetrieveAttributeRequest` | `RetrieveAttribute` | ✅ Implemented | Partial | — |
+| `RetrieveDataEncryptionKeyRequest` | `RetrieveDataEncryptionKey` | ✅ Implemented | Stub | — |
+| `RetrieveEntityChangesRequest` | `RetrieveEntityChanges` | ✅ Implemented | Stub | — |
+| `RetrieveEntityKeyRequest` | `RetrieveEntityKey` | ✅ Implemented | Partial | — |
+| `RetrieveEntityRequest` | `RetrieveEntity` | ✅ Implemented | Partial | — |
+| `RetrieveManagedPropertyRequest` | `RetrieveManagedProperty` | ✅ Implemented | Stub | — |
+| `RetrieveMetadataChangesRequest` | `RetrieveMetadataChanges` | ✅ Implemented | Partial | — |
+| `RetrieveMultipleRequest` | `RetrieveMultiple` | ✅ Implemented | Full | — |
+| `RetrieveOptionSetRequest` | `RetrieveOptionSet` | ✅ Implemented | Partial | — |
+| `RetrieveRelationshipRequest` | `RetrieveRelationship` | ✅ Implemented | Partial | — |
+| `RetrieveRequest` | `Retrieve` | ✅ Implemented | Full | — |
+| `RetrieveTimestampRequest` | `RetrieveTimestamp` | ✅ Implemented | Partial | — |
+| `SetDataEncryptionKeyRequest` | `SetDataEncryptionKey` | ✅ Implemented | Stub | — |
+| `UpdateAttributeRequest` | `UpdateAttribute` | ✅ Implemented | Partial | — |
+| `UpdateEntityRequest` | `UpdateEntity` | ✅ Implemented | Partial | — |
+| `UpdateMultipleRequest` | `UpdateMultiple` | ✅ Implemented | Full | Organization request for UpdateMultiple SDK message. |
+| `UpdateOptionSetRequest` | `UpdateOptionSet` | ✅ Implemented | Partial | — |
+| `UpdateOptionValueRequest` | `UpdateOptionValue` | ✅ Implemented | Partial | — |
+| `UpdateRelationshipRequest` | `UpdateRelationship` | ✅ Implemented | Partial | — |
+| `UpdateRequest` | `Update` | ✅ Implemented | Full | — |
+| `UpdateStateValueRequest` | `UpdateStateValue` | ✅ Implemented | Stub | — |
+| `UpsertMultipleRequest` | `UpsertMultiple` | ✅ Implemented | Full | Organization request for UpsertMultiple SDK message. |
+| `UpsertRequest` | `Upsert` | ✅ Implemented | Full | — |
 
-```csharp
-// Full handler class
-env.HandlerRegistry.Register(myHandler);
+## Implemented handlers not discovered in reflected SDK types
 
-// Simple lambda shorthand for custom APIs
-env.RegisterCustomApi("my_Action", (req, svc) => new OrganizationResponse());
-```
-
-Because later registrations take priority, a custom handler automatically
-overrides any built-in handler for the same request type.
+| Request Name | Fidelity |
+|---|---|
+| `ExportPdfDocument` | Stub |
 
 ---
 
-## Built-In Handlers
+## Fidelity legend
 
-### CRUD
-
-| Request Type | Description |
+| Level | Meaning |
 |---|---|
-| `CreateRequest` | Create an entity record |
-| `RetrieveRequest` | Retrieve a single record by ID |
-| `RetrieveMultipleRequest` | Query records (QueryExpression, FetchXml) |
-| `UpdateRequest` | Update an entity record |
-| `DeleteRequest` | Delete an entity record |
-| `UpsertRequest` | Create or update by ID / alternate key |
-| `CreateMultipleRequest` | Bulk create records |
-| `UpdateMultipleRequest` | Bulk update records |
-| `UpsertMultipleRequest` | Bulk upsert records |
-
-### Batch Operations
-
-| Request Type | Description |
-|---|---|
-| `ExecuteMultipleRequest` | Execute a batch with `ContinueOnError` / `ReturnResponses` |
-| `ExecuteTransactionRequest` | Execute a batch as a transaction (rolls back on error) |
-| `BulkDeleteRequest` | Async bulk delete by query |
-
-### Lifecycle / State
-
-| Request Type | Description |
-|---|---|
-| `SetStateRequest` | Set record state and status |
-| `AssignRequest` | Change record owner |
-| `MergeRequest` | Merge two records |
-| `CloseIncidentRequest` | Close a case / incident |
-| `CloseQuoteRequest` | Close a quote |
-| `ReviseQuoteRequest` | Revise a closed quote |
-| `QualifyLeadRequest` | Qualify a lead into account/contact/opportunity |
-| `WinOpportunityRequest` | Win an opportunity |
-| `LoseOpportunityRequest` | Lose an opportunity |
-
-### Access Control (Sharing)
-
-| Request Type | Description |
-|---|---|
-| `GrantAccessRequest` | Share a record with a user or team |
-| `ModifyAccessRequest` | Modify sharing rights on a record |
-| `RevokeAccessRequest` | Remove sharing from a record |
-| `RetrievePrincipalAccessRequest` | Query effective access rights for a principal |
-| `CreateAsyncJobToRevokeInheritedAccessRequest` | Async inherited-access revocation |
-
-### Metadata — Entity / Attribute
-
-| Request Type | Description |
-|---|---|
-| `CreateEntityRequest` | Create an entity definition |
-| `UpdateEntityRequest` | Update an entity definition |
-| `DeleteEntityRequest` | Delete an entity definition |
-| `CreateAttributeRequest` | Create an attribute metadata |
-| `UpdateAttributeRequest` | Update an attribute metadata |
-| `DeleteAttributeRequest` | Delete an attribute metadata |
-| `RetrieveEntityRequest` | Retrieve entity metadata |
-| `RetrieveAllEntitiesRequest` | List all entity metadata |
-| `RetrieveAttributeRequest` | Retrieve attribute metadata |
-| `RetrieveMetadataChangesRequest` | Incremental metadata query |
-
-### Option Set Operations
-
-| Request Type | Description |
-|---|---|
-| `CreateOptionSetRequest` | Create a global option set |
-| `UpdateOptionSetRequest` | Update an option set |
-| `DeleteOptionSetRequest` | Delete an option set |
-| `RetrieveOptionSetRequest` | Retrieve an option set |
-| `RetrieveAllOptionSetsRequest` | List all option sets |
-| `InsertOptionValueRequest` | Add an option to an option set |
-| `UpdateOptionValueRequest` | Update an option value label |
-| `DeleteOptionValueRequest` | Remove an option from an option set |
-| `InsertStatusValueRequest` | Add a status code value |
-| `UpdateStateValueRequest` | Update a state code value |
-| `OrderOptionRequest` | Reorder options in an option set |
-
-### Relationship & Key Operations
-
-| Request Type | Description |
-|---|---|
-| `CreateOneToManyRequest` | Create a 1:N relationship |
-| `CreateManyToManyRequest` | Create an N:N relationship |
-| `UpdateRelationshipRequest` | Update a relationship definition |
-| `DeleteRelationshipRequest` | Delete a relationship |
-| `RetrieveRelationshipRequest` | Retrieve a relationship definition |
-| `CreateCustomerRelationshipsRequest` | Create customer-type relationships |
-| `CreateEntityKeyRequest` | Create an alternate key |
-| `DeleteEntityKeyRequest` | Delete an alternate key |
-| `RetrieveEntityKeyRequest` | Retrieve an alternate key |
-| `ReactivateEntityKeyRequest` | Reactivate a failed key |
-
-### Validation & Compatibility
-
-| Request Type | Description |
-|---|---|
-| `CanBeReferencedRequest` | Check if entity can be on the referenced side |
-| `CanBeReferencingRequest` | Check if entity can be on the referencing side |
-| `CanManyToManyRequest` | Check N:N relationship compatibility |
-| `GetValidManyToManyRequest` | List entities valid for N:N |
-| `GetValidReferencedEntitiesRequest` | List valid referenced entities |
-| `GetValidReferencingEntitiesRequest` | List valid referencing entities |
-| `IsValidStateTransitionRequest` | Check state/status transition validity |
-| `RetrieveAllManagedPropertiesRequest` | List all managed properties |
-| `RetrieveManagedPropertyRequest` | Retrieve a managed property |
-
-### File Operations
-
-| Request Type | Description |
-|---|---|
-| `InitializeFileBlocksUploadRequest` | Start a chunked file upload session |
-| `UploadBlockRequest` | Upload a file block/chunk |
-| `CommitFileBlocksUploadRequest` | Finalize a chunked upload |
-| `DownloadBlockRequest` | Download a file block |
-| `DeleteFileRequest` | Delete a file attachment |
-
-### Queue Operations
-
-| Request Type | Description |
-|---|---|
-| `AddToQueueRequest` | Add a record to a queue |
-| `RemoveFromQueueRequest` | Remove a record from a queue |
-
-### Teams & Marketing Lists
-
-| Request Type | Description |
-|---|---|
-| `AddMembersTeamRequest` | Add members to a team |
-| `RemoveMembersTeamRequest` | Remove members from a team |
-| `AddListMembersListRequest` | Add members to a marketing list |
-| `RemoveMemberListRequest` | Remove a member from a marketing list |
-
-### Email & Templates
-
-| Request Type | Description |
-|---|---|
-| `SendEmailRequest` | Send an email record |
-| `SendEmailFromTemplateRequest` | Send email using a template |
-| `SendFaxRequest` | Send a fax activity |
-| `SendTemplateRequest` | Send a template-based message |
-| `InstantiateTemplateRequest` | Instantiate an email template |
-| `ExportPdfDocumentRequest` | Export a record to PDF |
-
-### Data Encryption
-
-| Request Type | Description |
-|---|---|
-| `IsDataEncryptionActiveRequest` | Check if data encryption is active |
-| `SetDataEncryptionKeyRequest` | Set the data encryption key |
-| `RetrieveDataEncryptionKeyRequest` | Retrieve the data encryption key |
-
-### Miscellaneous
-
-| Request Type | Description |
-|---|---|
-| `WhoAmIRequest` | Returns `CallerId`, `OrganizationId`, `BusinessUnitId` |
-| `RetrieveCurrentOrganizationRequest` | Get current organization info |
-| `RetrieveVersionRequest` | Get the Dataverse version string |
-| `RetrieveTimestampRequest` | Get the current timestamp token |
-| `RetrieveEntityChangesRequest` | Change-tracking delta query |
-| `InitializeFromRequest` | Clone / template an entity record |
-| `FetchXmlToQueryExpressionRequest` | Convert FetchXml string to `QueryExpression` |
-| `QueryExpressionToFetchXmlRequest` | Convert a supported `QueryExpression` shape to FetchXml |
-| `CalculateRollupFieldRequest` | Calculate a rollup field value |
-| `PublishXmlRequest` | Publish customizations |
-| `ConvertDateAndTimeBehaviorRequest` | Convert datetime behavior |
-| `ExecuteAsyncRequest` | Submit a request for async execution |
-
-### Query Conversion Notes
-
-- `FetchXmlToQueryExpressionRequest` is registered by default and converts
-    supported **non-aggregate** FetchXml into a `QueryExpression`.
-- FetchXml parsing for this request supports the documented condition operators
-    plus `link-type` values `inner`, `outer`, `exists`, `in`, `any`,
-    `not-any`, `not-all`, and `natural`.
-- `QueryExpressionToFetchXmlRequest` is also registered by default. It currently
-    serializes column projection / `all-attributes`, ordering, `TopCount`,
-    `Distinct`, nested filters, and nested link-entities for the join/operator
-    set implemented by `QueryExpressionToFetchXmlRequestHandler`.
-- Unsupported condition operators or join operators throw
-    `NotSupportedException` rather than falling back to a lossy FetchXml form.
-- Paging and `NoLock` are not emitted by `QueryExpressionToFetchXmlRequest`.
-
-### Fallback / Extensibility
-
-| Request Type | Description |
-|---|---|
-| `CustomApiRequestHandler` | Dispatches to handlers registered via `RegisterCustomApi` |
-| `GenericCreateRequestHandler` | Fallback for create-style request variants |
-
----
-
-## Registering Custom Handlers
-
-### Simple Lambda (Custom API)
-
-Use `RegisterCustomApi` when you need a quick handler matched by request name:
-
-```csharp
-var env = new FakeDataverseEnvironment();
-var service = env.CreateOrganizationService();
-
-env.RegisterCustomApi("myorg_ApproveOrder", (request, svc) =>
-{
-    var orderId = (Guid)request["Target"];
-    var order = svc.Retrieve("salesorder", orderId, new ColumnSet("statecode"));
-    // ... approval logic ...
-    return new OrganizationResponse();
-});
-
-// Invoke it
-var response = service.Execute(new OrganizationRequest("myorg_ApproveOrder")
-{
-    ["Target"] = orderId
-});
-```
-
-Matching is case-insensitive on the request name.
-
-### Full Handler Class
-
-For reusable or complex handlers, implement `IOrganizationRequestHandler`:
-
-```csharp
-public class ApproveOrderRequestHandler : IOrganizationRequestHandler
-{
-    public bool CanHandle(OrganizationRequest request)
-        => request.RequestName == "myorg_ApproveOrder";
-
-    public OrganizationResponse Handle(OrganizationRequest request, IOrganizationService service)
-    {
-        var orderId = (Guid)request["Target"];
-        var order = service.Retrieve("salesorder", orderId, new ColumnSet("statecode"));
-        // ... approval logic ...
-        return new OrganizationResponse();
-    }
-}
-
-// Register it
-var env = new FakeDataverseEnvironment();
-var service = env.CreateOrganizationService();
-env.HandlerRegistry.Register(new ApproveOrderRequestHandler());
-```
-
-Later registrations take priority — register a custom handler to override any
-built-in behavior for testing purposes.
+| **Full** | Behavior closely matches Dataverse in common scenarios |
+| **Partial** | Core behavior is supported with some known limitations |
+| **Stub** | Returns structurally valid but minimal placeholder behavior |
+| **—** | No built-in handler currently available |

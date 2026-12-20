@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using Microsoft.Crm.Sdk.Messages;
 using Microsoft.Xrm.Sdk;
 using Microsoft.Xrm.Sdk.Query;
 using Xunit;
@@ -481,6 +482,64 @@ namespace Fake4Dataverse.Tests
             var result = service.RetrieveMultiple(query);
             Assert.Single(result.Entities);
             Assert.Equal("Contoso", result.Entities[0].GetAttributeValue<string>("name"));
+        }
+
+        [Fact]
+        public void ExecuteFetch_ReturnsSerializedFetchResult()
+        {
+            var env = new FakeDataverseEnvironment();
+            var service = env.CreateOrganizationService();
+            service.Create(new Entity("account") { ["name"] = "Contoso" });
+
+            var response = (ExecuteFetchResponse)service.Execute(new ExecuteFetchRequest
+            {
+                FetchXml = @"<fetch><entity name='account'><attribute name='name'/></entity></fetch>"
+            });
+
+            Assert.Contains("<resultset", response.FetchXmlResult, StringComparison.Ordinal);
+            Assert.Contains("<name>Contoso</name>", response.FetchXmlResult, StringComparison.Ordinal);
+        }
+
+        [Fact]
+        public void ExecuteByIdSavedQuery_ReturnsSerializedFetchResult()
+        {
+            var env = new FakeDataverseEnvironment();
+            var service = env.CreateOrganizationService();
+            service.Create(new Entity("account") { ["name"] = "Fabrikam" });
+            var savedQueryId = service.Create(new Entity("savedquery")
+            {
+                ["name"] = "Accounts",
+                ["fetchxml"] = @"<fetch><entity name='account'><attribute name='name'/></entity></fetch>"
+            });
+
+            var response = (ExecuteByIdSavedQueryResponse)service.Execute(new ExecuteByIdSavedQueryRequest
+            {
+                EntityId = savedQueryId
+            });
+
+            Assert.Contains("<resultset", response.String, StringComparison.Ordinal);
+            Assert.Contains("<name>Fabrikam</name>", response.String, StringComparison.Ordinal);
+        }
+
+        [Fact]
+        public void ExecuteByIdUserQuery_ReturnsSerializedFetchResult()
+        {
+            var env = new FakeDataverseEnvironment();
+            var service = env.CreateOrganizationService();
+            service.Create(new Entity("account") { ["name"] = "Tailspin" });
+            var userQueryId = service.Create(new Entity("userquery")
+            {
+                ["name"] = "My Accounts",
+                ["fetchxml"] = @"<fetch><entity name='account'><attribute name='name'/></entity></fetch>"
+            });
+
+            var response = (ExecuteByIdUserQueryResponse)service.Execute(new ExecuteByIdUserQueryRequest
+            {
+                EntityId = new EntityReference("userquery", userQueryId)
+            });
+
+            Assert.Contains("<resultset", response.String, StringComparison.Ordinal);
+            Assert.Contains("<name>Tailspin</name>", response.String, StringComparison.Ordinal);
         }
 
         private static QueryExpression ConvertFetchToQueryExpression(IOrganizationService service, string fetchXml)

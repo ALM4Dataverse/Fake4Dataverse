@@ -97,5 +97,72 @@ namespace Fake4Dataverse.Tests
             var remaining = service.RetrieveMultiple(new QueryExpression("listmember") { ColumnSet = new ColumnSet(true) });
             Assert.Empty(remaining.Entities);
         }
+
+        [Fact]
+        public void RetrieveMembersTeam_ReturnsTeamMembers()
+        {
+            var env = new FakeDataverseEnvironment();
+            var service = env.CreateOrganizationService();
+            var teamId = service.Create(new Entity("team") { ["name"] = "Dev" });
+            var userId1 = Guid.NewGuid();
+            var userId2 = Guid.NewGuid();
+
+            service.Execute(new AddMembersTeamRequest
+            {
+                TeamId = teamId,
+                MemberIds = new[] { userId1, userId2 }
+            });
+
+            var request = new OrganizationRequest("RetrieveMembersTeam");
+            request["EntityId"] = teamId;
+            var response = service.Execute(request);
+            var collection = (EntityCollection)response["EntityCollection"];
+
+            Assert.Equal(2, collection.Entities.Count);
+        }
+
+        [Fact]
+        public void AddUserToRecordTeam_CreatesTeamMembership()
+        {
+            var env = new FakeDataverseEnvironment();
+            var service = env.CreateOrganizationService();
+            var teamId = service.Create(new Entity("team") { ["name"] = "Access Team" });
+            var userId = Guid.NewGuid();
+            var accountId = service.Create(new Entity("account") { ["name"] = "Target" });
+
+            var request = new OrganizationRequest("AddUserToRecordTeam");
+            request["TeamId"] = teamId;
+            request["SystemUserId"] = userId;
+            request["Record"] = new EntityReference("account", accountId);
+            var response = service.Execute(request);
+
+            Assert.Equal(teamId, (Guid)response["AccessTeamId"]);
+            var memberships = service.RetrieveMultiple(new QueryExpression("teammembership") { ColumnSet = new ColumnSet(true) });
+            Assert.Single(memberships.Entities);
+        }
+
+        [Fact]
+        public void RemoveUserFromRecordTeam_RemovesMembership()
+        {
+            var env = new FakeDataverseEnvironment();
+            var service = env.CreateOrganizationService();
+            var teamId = service.Create(new Entity("team") { ["name"] = "Access Team" });
+            var userId = Guid.NewGuid();
+
+            service.Execute(new AddMembersTeamRequest
+            {
+                TeamId = teamId,
+                MemberIds = new[] { userId }
+            });
+
+            var request = new OrganizationRequest("RemoveUserFromRecordTeam");
+            request["TeamId"] = teamId;
+            request["SystemUserId"] = userId;
+            request["Record"] = new EntityReference("account", Guid.NewGuid());
+            service.Execute(request);
+
+            var memberships = service.RetrieveMultiple(new QueryExpression("teammembership") { ColumnSet = new ColumnSet(true) });
+            Assert.Empty(memberships.Entities);
+        }
     }
 }

@@ -7,6 +7,11 @@ namespace Fake4Dataverse.Handlers
     /// <summary>
     /// Handles <see cref="UploadBlockRequest"/> by appending data to an in-memory upload session.
     /// </summary>
+    /// <remarks>
+    /// <para><strong>Fidelity:</strong> Full</para>
+    /// <para>Appends the raw byte block to the in-memory upload session identified by the <c>FileContinuationToken</c>. Subsequent <c>CommitFileBlocksUploadRequest</c> assembles and stores the complete file.</para>
+    /// <para><strong>Configuration:</strong> None — block upload is managed unconditionally.</para>
+    /// </remarks>
     internal sealed class UploadBlockRequestHandler : IOrganizationRequestHandler
     {
         public bool CanHandle(OrganizationRequest request) =>

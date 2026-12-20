@@ -5,8 +5,16 @@ using Microsoft.Xrm.Sdk.Query;
 namespace Fake4Dataverse.Handlers
 {
     /// <summary>
-    /// Handles QualifyLead requests by creating Account/Contact/Opportunity records and deactivating the lead.
+    /// Handles <c>QualifyLeadRequest</c> by creating Account/Contact/Opportunity records and marking the lead as qualified.
     /// </summary>
+    /// <remarks>
+    /// <para><strong>Fidelity:</strong> Full</para>
+    /// <para>Creates <c>account</c>, <c>contact</c>, and/or <c>opportunity</c> records as specified in <c>CreateAccount</c>/<c>CreateContact</c>/<c>CreateOpportunity</c> flags, marks the lead as qualified (<c>statecode=1</c>, <c>statuscode=3</c>), and returns the created entity references.</para>
+    /// <para><strong>Configuration:</strong></para>
+    /// <list type="bullet">
+    ///   <item><description><see cref="FakeOrganizationServiceOptions.AutoSetTimestamps"/>, <see cref="FakeOrganizationServiceOptions.AutoSetOwner"/>, <see cref="FakeOrganizationServiceOptions.AutoSetStateCode"/> — apply to all created records and the lead status update.</description></item>
+    /// </list>
+    /// </remarks>
     internal sealed class QualifyLeadRequestHandler : IOrganizationRequestHandler
     {
         public bool CanHandle(OrganizationRequest request) =>

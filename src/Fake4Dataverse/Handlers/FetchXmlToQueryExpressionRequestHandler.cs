@@ -13,6 +13,11 @@ namespace Fake4Dataverse.Handlers
     /// Handles the <c>FetchXmlToQueryExpression</c> request by converting a
     /// supported non-aggregate FetchXml string to a <see cref="QueryExpression"/>.
     /// </summary>
+    /// <remarks>
+    /// <para><strong>Fidelity:</strong> Partial</para>
+    /// <para>Converts non-aggregate FetchXml to a <see cref="QueryExpression"/> using the built-in <see cref="FetchXmlEvaluator"/> parser. Aggregate FetchXml (with <c>aggregate="true"</c>) is not convertible and throws <see cref="NotSupportedException"/>.</para>
+    /// <para><strong>Configuration:</strong> None — conversion is unconditional.</para>
+    /// </remarks>
     internal sealed class FetchXmlToQueryExpressionRequestHandler : IOrganizationRequestHandler
     {
         /// <inheritdoc />

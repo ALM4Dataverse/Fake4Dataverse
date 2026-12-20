@@ -182,5 +182,196 @@ namespace Fake4Dataverse.Tests
             Assert.Throws<FaultException<OrganizationServiceFault>>(() =>
                 service.Retrieve("queueitem", queueItemId, new ColumnSet(true)));
         }
+
+        [Fact]
+        public void WinQuote_ClosesQuoteAsWon()
+        {
+            var env = new FakeDataverseEnvironment();
+            var service = env.CreateOrganizationService();
+            var quoteId = service.Create(new Entity("quote") { ["name"] = "Win Quote" });
+
+            var quoteClose = new Entity("quoteclose");
+            quoteClose["quoteid"] = new EntityReference("quote", quoteId);
+            quoteClose["subject"] = "Won!";
+
+            var request = new OrganizationRequest("WinQuote");
+            request["QuoteClose"] = quoteClose;
+            request["Status"] = new OptionSetValue(4);
+
+            service.Execute(request);
+
+            var quote = service.Retrieve("quote", quoteId, new ColumnSet("statecode", "statuscode"));
+            Assert.Equal(3, quote.GetAttributeValue<OptionSetValue>("statecode").Value);
+            Assert.Equal(4, quote.GetAttributeValue<OptionSetValue>("statuscode").Value);
+        }
+
+        [Fact]
+        public void LockInvoicePricing_SetsIsLocked()
+        {
+            var env = new FakeDataverseEnvironment();
+            var service = env.CreateOrganizationService();
+            var invoiceId = service.Create(new Entity("invoice") { ["name"] = "INV-001" });
+
+            var request = new OrganizationRequest("LockInvoicePricing");
+            request["InvoiceId"] = invoiceId;
+            service.Execute(request);
+
+            var invoice = service.Retrieve("invoice", invoiceId, new ColumnSet("ispricelocked"));
+            Assert.True((bool)invoice["ispricelocked"]);
+        }
+
+        [Fact]
+        public void UnlockInvoicePricing_ClearsIsLocked()
+        {
+            var env = new FakeDataverseEnvironment();
+            var service = env.CreateOrganizationService();
+            var invoiceId = service.Create(new Entity("invoice") { ["name"] = "INV-001", ["ispricelocked"] = true });
+
+            var request = new OrganizationRequest("UnlockInvoicePricing");
+            request["InvoiceId"] = invoiceId;
+            service.Execute(request);
+
+            var invoice = service.Retrieve("invoice", invoiceId, new ColumnSet("ispricelocked"));
+            Assert.False((bool)invoice["ispricelocked"]);
+        }
+
+        [Fact]
+        public void LockSalesOrderPricing_SetsIsLocked()
+        {
+            var env = new FakeDataverseEnvironment();
+            var service = env.CreateOrganizationService();
+            var orderId = service.Create(new Entity("salesorder") { ["name"] = "SO-001" });
+
+            var request = new OrganizationRequest("LockSalesOrderPricing");
+            request["SalesOrderId"] = orderId;
+            service.Execute(request);
+
+            var order = service.Retrieve("salesorder", orderId, new ColumnSet("ispricelocked"));
+            Assert.True((bool)order["ispricelocked"]);
+        }
+
+        [Fact]
+        public void UnlockSalesOrderPricing_ClearsIsLocked()
+        {
+            var env = new FakeDataverseEnvironment();
+            var service = env.CreateOrganizationService();
+            var orderId = service.Create(new Entity("salesorder") { ["name"] = "SO-001", ["ispricelocked"] = true });
+
+            var request = new OrganizationRequest("UnlockSalesOrderPricing");
+            request["SalesOrderId"] = orderId;
+            service.Execute(request);
+
+            var order = service.Retrieve("salesorder", orderId, new ColumnSet("ispricelocked"));
+            Assert.False((bool)order["ispricelocked"]);
+        }
+
+        [Fact]
+        public void RemoveParent_ClearsParentReference()
+        {
+            var env = new FakeDataverseEnvironment();
+            var service = env.CreateOrganizationService();
+            var parentId = service.Create(new Entity("account") { ["name"] = "Parent" });
+            var childId = service.Create(new Entity("account")
+            {
+                ["name"] = "Child",
+                ["parentid"] = new EntityReference("account", parentId)
+            });
+
+            var request = new OrganizationRequest("RemoveParent");
+            request["Target"] = new EntityReference("account", childId);
+            service.Execute(request);
+
+            var child = service.Retrieve("account", childId, new ColumnSet("parentid"));
+            Assert.Null(child.GetAttributeValue<EntityReference>("parentid"));
+        }
+
+        [Fact]
+        public void Reschedule_UpdatesAppointmentDates()
+        {
+            var env = new FakeDataverseEnvironment();
+            var service = env.CreateOrganizationService();
+            var start = new DateTime(2026, 1, 1, 9, 0, 0, DateTimeKind.Utc);
+            var apptId = service.Create(new Entity("appointment")
+            {
+                ["subject"] = "Meeting",
+                ["scheduledstart"] = start,
+                ["scheduledend"] = start.AddHours(1)
+            });
+
+            var newStart = new DateTime(2026, 1, 2, 10, 0, 0, DateTimeKind.Utc);
+            var target = new Entity("appointment", apptId);
+            target["scheduledstart"] = newStart;
+            target["scheduledend"] = newStart.AddHours(2);
+
+            var request = new OrganizationRequest("Reschedule");
+            request["Target"] = target;
+            service.Execute(request);
+
+            var appt = service.Retrieve("appointment", apptId, new ColumnSet("scheduledstart", "scheduledend"));
+            Assert.Equal(newStart, appt.GetAttributeValue<DateTime>("scheduledstart"));
+        }
+
+        [Fact]
+        public void Recalculate_ExecutesWithoutError()
+        {
+            var env = new FakeDataverseEnvironment();
+            var service = env.CreateOrganizationService();
+            var oppId = service.Create(new Entity("opportunity") { ["name"] = "Test" });
+
+            var request = new OrganizationRequest("Recalculate");
+            request["Target"] = new EntityReference("opportunity", oppId);
+            var response = service.Execute(request);
+            Assert.NotNull(response);
+        }
+
+        [Fact]
+        public void RenewContract_CreatesRenewalCopy()
+        {
+            var env = new FakeDataverseEnvironment();
+            var service = env.CreateOrganizationService();
+            var contractId = service.Create(new Entity("contract")
+            {
+                ["title"] = "Contract A",
+                ["contractnumber"] = "C-001"
+            });
+
+            var request = new OrganizationRequest("RenewContract");
+            request["ContractId"] = contractId;
+            request["Status"] = 1;
+            request["IncludeCanceledLines"] = false;
+            var response = service.Execute(request);
+
+            var renewed = (Entity)response["Entity"];
+            Assert.NotEqual(contractId, renewed.Id);
+            Assert.Equal("Contract A", renewed.GetAttributeValue<string>("title"));
+            Assert.Equal(0, renewed.GetAttributeValue<OptionSetValue>("statecode").Value);
+        }
+
+        [Fact]
+        public void RouteTo_MovesRecordBetweenQueues()
+        {
+            var env = new FakeDataverseEnvironment();
+            var service = env.CreateOrganizationService();
+            var caseId = service.Create(new Entity("incident") { ["title"] = "Route Case" });
+            var queue1 = service.Create(new Entity("queue") { ["name"] = "Queue 1" });
+            var queue2 = service.Create(new Entity("queue") { ["name"] = "Queue 2" });
+
+            // Add to first queue
+            var addRequest = new OrganizationRequest("AddToQueue");
+            addRequest["Target"] = new EntityReference("incident", caseId);
+            addRequest["DestinationQueueId"] = queue1;
+            service.Execute(addRequest);
+
+            // Route to second queue
+            var routeRequest = new OrganizationRequest("RouteTo");
+            routeRequest["Target"] = new EntityReference("incident", caseId);
+            routeRequest["QueueId"] = queue2;
+            var routeResponse = service.Execute(routeRequest);
+
+            Assert.NotEqual(Guid.Empty, (Guid)routeResponse["QueueItemId"]);
+            var items = service.RetrieveMultiple(new QueryExpression("queueitem") { ColumnSet = new ColumnSet(true) });
+            Assert.Single(items.Entities);
+            Assert.Equal(queue2, items.Entities[0].GetAttributeValue<EntityReference>("queueid").Id);
+        }
     }
 }

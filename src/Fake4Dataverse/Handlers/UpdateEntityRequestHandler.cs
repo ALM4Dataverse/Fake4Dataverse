@@ -4,6 +4,14 @@ using Microsoft.Xrm.Sdk.Messages;
 
 namespace Fake4Dataverse.Handlers
 {
+    /// <summary>
+    /// Handles <see cref="UpdateEntityRequest"/> by updating an existing entity metadata definition in the in-memory metadata store.
+    /// </summary>
+    /// <remarks>
+    /// <para><strong>Fidelity:</strong> Partial</para>
+    /// <para>Replaces the stored <see cref="Microsoft.Xrm.Sdk.Metadata.EntityMetadata"/> with the updated definition. Does not perform schema migration on existing records.</para>
+    /// <para><strong>Configuration:</strong> None — metadata update is unconditional.</para>
+    /// </remarks>
     internal sealed class UpdateEntityRequestHandler : IOrganizationRequestHandler
     {
         public bool CanHandle(OrganizationRequest request) =>

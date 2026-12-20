@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using Microsoft.Xrm.Sdk;
 
 namespace Fake4Dataverse.Pipeline
@@ -18,6 +19,12 @@ namespace Fake4Dataverse.Pipeline
         private readonly Func<Guid?, IOrganizationService>? _serviceFactory;
         private readonly Func<string, Guid, Entity?>? _entityRetriever;
         private readonly FakeTracingService _tracingService = new FakeTracingService();
+        private static readonly AsyncLocal<int> _currentDepth = new AsyncLocal<int>();
+
+        /// <summary>
+        /// Maximum allowed plugin execution depth. Matches Dataverse server behavior.
+        /// </summary>
+        internal const int MaxDepth = 8;
 
         /// <summary>
         /// Gets all trace messages written by plugins since the last <see cref="ClearTraces"/> call.
@@ -189,11 +196,19 @@ namespace Fake4Dataverse.Pipeline
             DateTime operationCreatedOn,
             FakePipelineContextSettings settings = default)
         {
+            var depth = _currentDepth.Value + 1;
+            if (depth > MaxDepth)
+                throw new InvalidPluginExecutionException($"This workflow job was canceled because the workflow that started it included an infinite loop. Correct the workflow logic and try again. (Depth {depth} exceeds maximum {MaxDepth}).");
+
+            var previousDepth = _currentDepth.Value;
+            _currentDepth.Value = depth;
+            try
+            {
             var context = new FakePipelineContext(
                 messageName, entityName, inputParams,
                 userId, initiatingUserId, businessUnitId,
                 organizationId, organizationName, operationCreatedOn,
-                depth: 1, settings: settings);
+                depth: depth, settings: settings);
 
             // Capture pre-image snapshot (entity state before core operation)
             Entity? preImageSnapshot = null;
@@ -225,6 +240,11 @@ namespace Fake4Dataverse.Pipeline
             FireStage(context, PipelineStage.PostOperation, preImageSnapshot, postImageSnapshot);
 
             return context;
+            }
+            finally
+            {
+                _currentDepth.Value = previousDepth;
+            }
         }
 
         internal bool HasSteps

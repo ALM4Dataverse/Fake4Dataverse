@@ -5,6 +5,14 @@ using Microsoft.Xrm.Sdk.Metadata;
 
 namespace Fake4Dataverse.Handlers
 {
+    /// <summary>
+    /// Handles <see cref="UpdateAttributeRequest"/> by updating an existing attribute metadata definition on the specified entity in the in-memory metadata store.
+    /// </summary>
+    /// <remarks>
+    /// <para><strong>Fidelity:</strong> Partial</para>
+    /// <para>Replaces the stored <c>AttributeMetadata</c> with the updated definition. Does not validate that the change is backward-compatible with existing records.</para>
+    /// <para><strong>Configuration:</strong> None — metadata update is unconditional.</para>
+    /// </remarks>
     internal sealed class UpdateAttributeRequestHandler : IOrganizationRequestHandler
     {
         public bool CanHandle(OrganizationRequest request) =>

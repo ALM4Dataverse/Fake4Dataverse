@@ -4,8 +4,16 @@ using Microsoft.Xrm.Sdk;
 namespace Fake4Dataverse.Handlers
 {
     /// <summary>
-    /// Handles WinOpportunity requests by creating an opportunity close activity and marking the opportunity as won.
+    /// Handles <c>WinOpportunityRequest</c> by creating an opportunity close activity and marking the opportunity as won.
     /// </summary>
+    /// <remarks>
+    /// <para><strong>Fidelity:</strong> Full</para>
+    /// <para>Creates an <c>opportunityclose</c> activity record and sets the opportunity to <c>statecode=1</c> (Won) with the specified <c>statuscode</c>.</para>
+    /// <para><strong>Configuration:</strong></para>
+    /// <list type="bullet">
+    ///   <item><description><see cref="FakeOrganizationServiceOptions.AutoSetStateCode"/> — state/status fields are applied when <see langword="true"/> (default).</description></item>
+    /// </list>
+    /// </remarks>
     internal sealed class WinOpportunityRequestHandler : IOrganizationRequestHandler
     {
         public bool CanHandle(OrganizationRequest request) =>

@@ -6,6 +6,14 @@ using Microsoft.Xrm.Sdk.Metadata;
 
 namespace Fake4Dataverse.Handlers
 {
+    /// <summary>
+    /// Handles <see cref="CreateEntityRequest"/> — registers a new entity metadata definition and its primary name attribute in the in-memory metadata store.
+    /// </summary>
+    /// <remarks>
+    /// <para><strong>Fidelity:</strong> Partial</para>
+    /// <para>Stores <see cref="EntityMetadata"/> and creates the primary attribute metadata; does not replicate physical table creation or enforce platform naming restrictions.</para>
+    /// <para><strong>Configuration:</strong> None — metadata registration is unconditional.</para>
+    /// </remarks>
     internal sealed class CreateEntityRequestHandler : IOrganizationRequestHandler
     {
         public bool CanHandle(OrganizationRequest request) =>

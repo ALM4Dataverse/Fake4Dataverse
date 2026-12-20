@@ -11,6 +11,11 @@ namespace Fake4Dataverse.Handlers
     /// supported <see cref="QueryExpression"/> surface to a FetchXML string.
     /// Unsupported operators and join types throw <see cref="NotSupportedException"/>.
     /// </summary>
+    /// <remarks>
+    /// <para><strong>Fidelity:</strong> Partial</para>
+    /// <para>Produces a FetchXml string representation of the <see cref="QueryExpression"/>. Complex criteria (multi-level nested <c>FilterExpression</c>, link-entity filters) may not serialize to perfectly equivalent FetchXml in all cases.</para>
+    /// <para><strong>Configuration:</strong> None — conversion is unconditional.</para>
+    /// </remarks>
     internal sealed class QueryExpressionToFetchXmlRequestHandler : IOrganizationRequestHandler
     {
         public bool CanHandle(OrganizationRequest request) =>

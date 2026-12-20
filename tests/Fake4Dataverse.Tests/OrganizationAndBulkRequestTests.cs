@@ -84,6 +84,29 @@ namespace Fake4Dataverse.Tests
         }
 
         [Fact]
+        public void DeleteMultiple_DeletesAllTargets()
+        {
+            var env = new FakeDataverseEnvironment();
+            var service = env.CreateOrganizationService();
+            var account1 = service.Create(new Entity("account") { ["name"] = "Delete 1" });
+            var account2 = service.Create(new Entity("account") { ["name"] = "Delete 2" });
+            service.Create(new Entity("account") { ["name"] = "Keep" });
+
+            service.Execute(new DeleteMultipleRequest
+            {
+                Targets = new EntityReferenceCollection
+                {
+                    new EntityReference("account", account1),
+                    new EntityReference("account", account2)
+                }
+            });
+
+            var remaining = service.RetrieveMultiple(new QueryExpression("account") { ColumnSet = new ColumnSet("name") });
+            Assert.Single(remaining.Entities);
+            Assert.Equal("Keep", remaining.Entities[0].GetAttributeValue<string>("name"));
+        }
+
+        [Fact]
         public void RetrieveCurrentOrganization_ReturnsOrgDetails()
         {
             var env = new FakeDataverseEnvironment();
@@ -168,6 +191,45 @@ namespace Fake4Dataverse.Tests
 
             var response = service.Execute(request);
             Assert.NotNull(response["PdfFile"]);
+        }
+
+        [Fact]
+        public void RetrieveDeploymentLicenseType_ReturnsLicenseType()
+        {
+            var env = new FakeDataverseEnvironment();
+            var service = env.CreateOrganizationService();
+
+            var response = service.Execute(new OrganizationRequest("RetrieveDeploymentLicenseType"));
+            Assert.Equal("OnPremise", (string)response["licenseType"]);
+        }
+
+        [Fact]
+        public void RetrieveLicenseInfo_ReturnsDefaults()
+        {
+            var env = new FakeDataverseEnvironment();
+            var service = env.CreateOrganizationService();
+
+            var response = service.Execute(new OrganizationRequest("RetrieveLicenseInfo"));
+            Assert.Equal(100, (int)response["AvailableCount"]);
+            Assert.Equal(100, (int)response["GrantedLicenseCount"]);
+        }
+
+        [Fact]
+        public void RetrieveUserQueues_ReturnsOwnedQueues()
+        {
+            var env = new FakeDataverseEnvironment();
+            var service = env.CreateOrganizationService();
+            var userId = Guid.NewGuid();
+            service.Create(new Entity("queue") { ["name"] = "My Queue", ["ownerid"] = new EntityReference("systemuser", userId) });
+            service.Create(new Entity("queue") { ["name"] = "Other Queue", ["ownerid"] = new EntityReference("systemuser", Guid.NewGuid()) });
+
+            var request = new OrganizationRequest("RetrieveUserQueues");
+            request["UserId"] = userId;
+            request["IncludePublic"] = false;
+            var response = service.Execute(request);
+            var collection = (EntityCollection)response["EntityCollection"];
+
+            Assert.Single(collection.Entities);
         }
     }
 }

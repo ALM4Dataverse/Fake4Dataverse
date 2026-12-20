@@ -10,6 +10,11 @@ namespace Fake4Dataverse.Handlers
     /// Handles <see cref="UpsertRequest"/>: inserts the entity if it does not exist, updates it if it does.
     /// Supports lookup by primary key (Id) or alternate key (KeyAttributes).
     /// </summary>
+    /// <remarks>
+    /// <para><strong>Fidelity:</strong> Full</para>
+    /// <para>Checks whether the record exists (by ID or alternate key); calls <c>service.Create(...)</c> if not found, <c>service.Update(...)</c> if found. Sets <c>UpsertResponse.RecordCreated</c> accordingly.</para>
+    /// <para><strong>Configuration:</strong> All options apply as they do for <c>CreateRequest</c>/<c>UpdateRequest</c> processing depending on which path is taken.</para>
+    /// </remarks>
     internal sealed class UpsertRequestHandler : IOrganizationRequestHandler
     {
         public bool CanHandle(OrganizationRequest request) =>

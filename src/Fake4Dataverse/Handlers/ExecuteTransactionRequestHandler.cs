@@ -11,6 +11,11 @@ namespace Fake4Dataverse.Handlers
     /// copy-on-write buffer and only committed to the shared store when all requests succeed,
     /// matching real Dataverse all-or-nothing semantics.
     /// </summary>
+    /// <remarks>
+    /// <para><strong>Fidelity:</strong> Full</para>
+    /// <para>All requests in the batch share a single <c>TransactionCopyOnWriteState</c>; failure of any request causes all staged mutations to be discarded. Nesting <see cref="ExecuteTransactionRequest"/> inside another <see cref="ExecuteTransactionRequest"/> throws <c>FaultException</c> matching real Dataverse behavior.</para>
+    /// <para><strong>Configuration:</strong> None — all per-request options apply to each inner request as configured on the <see cref="FakeDataverseEnvironment"/>.</para>
+    /// </remarks>
     internal sealed class ExecuteTransactionRequestHandler : IOrganizationRequestHandler
     {
         public bool CanHandle(OrganizationRequest request) =>

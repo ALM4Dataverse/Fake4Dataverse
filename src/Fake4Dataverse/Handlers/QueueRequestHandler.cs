@@ -4,8 +4,16 @@ using Microsoft.Xrm.Sdk;
 namespace Fake4Dataverse.Handlers
 {
     /// <summary>
-    /// Handles AddToQueue requests by creating a queueitem record.
+    /// Handles <c>AddToQueueRequest</c> by creating a <c>queueitem</c> record associating the target record with the queue.
     /// </summary>
+    /// <remarks>
+    /// <para><strong>Fidelity:</strong> Partial</para>
+    /// <para>Creates a <c>queueitem</c> entity record associating the target record with the queue. Does not replicate worker assignment logic or queue routing rules.</para>
+    /// <para><strong>Configuration:</strong></para>
+    /// <list type="bullet">
+    ///   <item><description><see cref="FakeOrganizationServiceOptions.AutoSetTimestamps"/>, <see cref="FakeOrganizationServiceOptions.AutoSetOwner"/> — apply to the created <c>queueitem</c> record.</description></item>
+    /// </list>
+    /// </remarks>
     internal sealed class AddToQueueRequestHandler : IOrganizationRequestHandler
     {
         public bool CanHandle(OrganizationRequest request) =>
@@ -29,8 +37,13 @@ namespace Fake4Dataverse.Handlers
     }
 
     /// <summary>
-    /// Handles RemoveFromQueue requests by deleting the queueitem record.
+    /// Handles <c>RemoveFromQueueRequest</c> by deleting the <c>queueitem</c> record.
     /// </summary>
+    /// <remarks>
+    /// <para><strong>Fidelity:</strong> Partial</para>
+    /// <para>Deletes the <c>queueitem</c> record. Does not validate that the record is actually currently in the queue before deletion.</para>
+    /// <para><strong>Configuration:</strong> None — behavior is unconditional.</para>
+    /// </remarks>
     internal sealed class RemoveFromQueueRequestHandler : IOrganizationRequestHandler
     {
         public bool CanHandle(OrganizationRequest request) =>

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using Fake4Dataverse.Metadata;
 using Microsoft.Xrm.Sdk;
@@ -20,6 +21,8 @@ namespace Fake4Dataverse
             new Dictionary<string, OneToManyRelationshipInfo>(StringComparer.OrdinalIgnoreCase);
         private readonly Dictionary<string, ManyToManyRelationshipInfo> _manyToManyRelationships =
             new Dictionary<string, ManyToManyRelationshipInfo>(StringComparer.OrdinalIgnoreCase);
+        private readonly Dictionary<string, EntityMetadata> _sdkMetadataCache =
+            new Dictionary<string, EntityMetadata>(StringComparer.OrdinalIgnoreCase);
 
         /// <summary>
         /// Gets or sets whether metadata is automatically inferred from entities on Create.
@@ -98,6 +101,210 @@ namespace Fake4Dataverse
             {
                 _manyToManyRelationships[schemaName] = info;
             }
+        }
+
+        /// <summary>
+        /// Loads entity metadata from a DataContract-serialized XML string produced by the Dataverse
+        /// SDK (e.g. a <c>RetrieveEntityResponse.EntityMetadata</c> or
+        /// <c>RetrieveAllEntitiesResponse.EntityMetadata</c> array serialized with
+        /// <c>DataContractSerializer</c>). The root element must be <c>&lt;EntityMetadata&gt;</c>
+        /// (single entity) or <c>&lt;ArrayOfEntityMetadata&gt;</c> (multiple entities).
+        /// Existing metadata for an entity is merged; attributes are upserted by logical name.
+        /// </summary>
+        /// <param name="xml">DataContract XML containing serialized entity metadata.</param>
+        public void LoadFromXml(string xml)
+        {
+            if (xml == null) throw new ArgumentNullException(nameof(xml));
+            var entities = EntityMetadataXmlLoader.ParseXml(xml);
+            foreach (var em in entities)
+                ImportSdkEntityMetadata(em);
+        }
+
+        /// <summary>
+        /// Loads entity metadata from a DataContract-serialized XML file produced by the Dataverse SDK.
+        /// The file must contain either a single <c>&lt;EntityMetadata&gt;</c> element or an
+        /// <c>&lt;ArrayOfEntityMetadata&gt;</c> root element.
+        /// Existing metadata for an entity is merged; attributes are upserted by logical name.
+        /// </summary>
+        /// <param name="filePath">Path to the XML file.</param>
+        public void LoadFromXmlFile(string filePath)
+        {
+            if (filePath == null) throw new ArgumentNullException(nameof(filePath));
+            LoadFromXml(File.ReadAllText(filePath));
+        }
+
+        /// <summary>
+        /// Registers a full-fidelity SDK <see cref="EntityMetadata"/> object so that
+        /// <c>RetrieveEntity</c>, <c>RetrieveAllEntities</c>, and <c>RetrieveAttribute</c>
+        /// requests return it verbatim — preserving option-set labels, managed properties,
+        /// and all typed attribute subclasses. Also imports the structural metadata into the
+        /// internal store for query-engine and validation purposes.
+        /// </summary>
+        /// <param name="entityMetadata">The SDK entity metadata to register.</param>
+        public void RegisterSdkEntityMetadata(EntityMetadata entityMetadata)
+        {
+            if (entityMetadata == null) throw new ArgumentNullException(nameof(entityMetadata));
+            if (string.IsNullOrEmpty(entityMetadata.LogicalName))
+                throw new ArgumentException("EntityMetadata.LogicalName is required.", nameof(entityMetadata));
+
+            lock (_lock)
+            {
+                _sdkMetadataCache[entityMetadata.LogicalName] = entityMetadata;
+            }
+
+            // Also import into the structural store so the query engine has attribute types etc.
+            ImportSdkEntityMetadata(entityMetadata);
+
+            // Import alternate keys (not handled by ImportSdkEntityMetadata)
+            if (entityMetadata.Keys != null)
+            {
+                var builder = AddEntity(entityMetadata.LogicalName);
+                foreach (var key in entityMetadata.Keys)
+                {
+                    if (!string.IsNullOrEmpty(key.LogicalName) && key.KeyAttributes?.Length > 0)
+                    {
+                        builder.WithAlternateKey(key.LogicalName, key.KeyAttributes);
+                    }
+                }
+            }
+        }
+
+        internal EntityMetadata? GetSdkEntityMetadata(string logicalName)
+        {
+            lock (_lock)
+            {
+                _sdkMetadataCache.TryGetValue(logicalName, out var metadata);
+                return metadata;
+            }
+        }
+
+        internal EntityMetadata[] GetAllSdkEntityMetadata()
+        {
+            lock (_lock)
+            {
+                return _sdkMetadataCache.Values.ToArray();
+            }
+        }
+
+        private void ImportSdkEntityMetadata(EntityMetadata em)
+        {
+            if (em?.LogicalName == null) return;
+
+            lock (_lock)
+            {
+                if (!_entities.TryGetValue(em.LogicalName, out var entity))
+                {
+                    entity = new EntityMetadataInfo(em.LogicalName);
+                    _entities[em.LogicalName] = entity;
+                }
+
+                if (em.SchemaName != null) entity.SchemaName = em.SchemaName;
+                if (em.PrimaryIdAttribute != null) entity.PrimaryIdAttribute = em.PrimaryIdAttribute;
+                if (em.PrimaryNameAttribute != null) entity.PrimaryNameAttribute = em.PrimaryNameAttribute;
+                if (em.ObjectTypeCode.HasValue) entity.ObjectTypeCode = em.ObjectTypeCode.Value;
+
+                if (em.Attributes != null)
+                {
+                    foreach (var attr in em.Attributes)
+                    {
+                        if (attr?.LogicalName == null) continue;
+
+                        var attrType = attr.AttributeType ?? InferAttributeTypeFromSdkType(attr);
+                        var info = new AttributeMetadataInfo(attr.LogicalName, attrType);
+
+                        if (attr.RequiredLevel?.Value != null)
+                            info.RequiredLevel = attr.RequiredLevel.Value;
+
+                        switch (attr)
+                        {
+                            case StringAttributeMetadata s when s.MaxLength.HasValue:
+                                info.MaxLength = s.MaxLength.Value;
+                                break;
+                            case MemoAttributeMetadata m when m.MaxLength.HasValue:
+                                info.MaxLength = m.MaxLength.Value;
+                                break;
+                            case IntegerAttributeMetadata i:
+                                if (i.MinValue.HasValue) info.MinValue = i.MinValue.Value;
+                                if (i.MaxValue.HasValue) info.MaxValue = i.MaxValue.Value;
+                                break;
+                            case DecimalAttributeMetadata d:
+                                if (d.MinValue.HasValue) info.MinValue = (double)d.MinValue.Value;
+                                if (d.MaxValue.HasValue) info.MaxValue = (double)d.MaxValue.Value;
+                                break;
+                            case DoubleAttributeMetadata db:
+                                if (db.MinValue.HasValue) info.MinValue = db.MinValue.Value;
+                                if (db.MaxValue.HasValue) info.MaxValue = db.MaxValue.Value;
+                                break;
+                            case MoneyAttributeMetadata mo:
+                                if (mo.MinValue.HasValue) info.MinValue = mo.MinValue.Value;
+                                if (mo.MaxValue.HasValue) info.MaxValue = mo.MaxValue.Value;
+                                break;
+                        }
+
+                        if (attr is PicklistAttributeMetadata pl && pl.OptionSet?.Options != null)
+                        {
+                            info.ValidOptionSetValues = new HashSet<int>(
+                                pl.OptionSet.Options
+                                    .Where(o => o.Value.HasValue)
+                                    .Select(o => o.Value!.Value));
+                        }
+
+                        if (attr is LookupAttributeMetadata lu && lu.Targets != null)
+                        {
+                            info.ValidTargetEntityTypes = new HashSet<string>(
+                                lu.Targets, StringComparer.OrdinalIgnoreCase);
+                        }
+
+                        entity.Attributes[attr.LogicalName] = info;
+                    }
+                }
+
+                if (em.OneToManyRelationships != null)
+                {
+                    foreach (var rel in em.OneToManyRelationships)
+                    {
+                        if (rel?.SchemaName == null) continue;
+                        _oneToManyRelationships[rel.SchemaName] = new OneToManyRelationshipInfo(
+                            rel.SchemaName,
+                            rel.ReferencedEntity ?? string.Empty,
+                            rel.ReferencedAttribute ?? string.Empty,
+                            rel.ReferencingEntity ?? string.Empty,
+                            rel.ReferencingAttribute ?? string.Empty);
+                    }
+                }
+
+                if (em.ManyToManyRelationships != null)
+                {
+                    foreach (var rel in em.ManyToManyRelationships)
+                    {
+                        if (rel?.SchemaName == null) continue;
+                        _manyToManyRelationships[rel.SchemaName] = new ManyToManyRelationshipInfo(
+                            rel.SchemaName,
+                            rel.Entity1LogicalName ?? string.Empty,
+                            rel.Entity2LogicalName ?? string.Empty,
+                            rel.IntersectEntityName);
+                    }
+                }
+            }
+        }
+
+        private static AttributeTypeCode InferAttributeTypeFromSdkType(AttributeMetadata attr)
+        {
+            if (attr is StringAttributeMetadata) return AttributeTypeCode.String;
+            if (attr is MemoAttributeMetadata) return AttributeTypeCode.Memo;
+            if (attr is IntegerAttributeMetadata) return AttributeTypeCode.Integer;
+            if (attr is DecimalAttributeMetadata) return AttributeTypeCode.Decimal;
+            if (attr is DoubleAttributeMetadata) return AttributeTypeCode.Double;
+            if (attr is MoneyAttributeMetadata) return AttributeTypeCode.Money;
+            if (attr is PicklistAttributeMetadata) return AttributeTypeCode.Picklist;
+            if (attr is LookupAttributeMetadata) return AttributeTypeCode.Lookup;
+            if (attr is BooleanAttributeMetadata) return AttributeTypeCode.Boolean;
+            if (attr is DateTimeAttributeMetadata) return AttributeTypeCode.DateTime;
+            if (attr is BigIntAttributeMetadata) return AttributeTypeCode.BigInt;
+            if (attr is UniqueIdentifierAttributeMetadata) return AttributeTypeCode.Uniqueidentifier;
+            if (attr is StatusAttributeMetadata) return AttributeTypeCode.Status;
+            if (attr is StateAttributeMetadata) return AttributeTypeCode.State;
+            return AttributeTypeCode.String;
         }
 
         internal EntityMetadataInfo? GetEntityMetadataInfo(string logicalName)

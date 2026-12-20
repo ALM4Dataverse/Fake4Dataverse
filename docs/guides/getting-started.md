@@ -137,9 +137,33 @@ Inline data strings and file-based seeding are also supported:
 ```csharp
 env.SeedFromJson(jsonString);
 env.SeedFromCsv(csvString);
-env.SeedFromJsonFile("testdata/accounts.json");
-env.SeedFromCsvFile("testdata/accounts.csv");
 ```
+
+File-based and inline-string helpers live in a companion namespace. Add the package reference and
+the `using` directive:
+
+```
+dotnet add package Fake4Dataverse
+```
+
+```csharp
+using Fake4Dataverse.DataProviders; // required for SeedFromJsonFile, SeedFromCsvFile, SeedFromJsonString
+
+env.SeedFromJsonFile("testdata/accounts.json");   // loads from a .json file
+env.SeedFromCsvFile("testdata/accounts.csv");     // loads from a .csv file
+env.SeedFromJsonString("{\"logicalname\":\"account\",\"name\":\"Contoso\"}"); // inline flat JSON
+```
+
+The **flat JSON format** used by `SeedFromJsonFile` / `SeedFromCsvFile` / `SeedFromJsonString` is
+different from the nested format used by `env.SeedFromJson()`:
+
+| Method | Format | ID |
+|---|---|---|
+| `env.SeedFromJson()` | `[{"logicalName":"account","id":"...","attributes":{"name":"Contoso"}}]` | Explicit |
+| `SeedFromJsonFile()` / `SeedFromJsonString()` | `{"logicalname":"account","name":"Contoso"}` (flat, top-level attributes) | Auto-generated |
+
+CSV files follow the header format `logicalName[,id],attr1,attr2,...` and support RFC-4180
+quoted fields — `"Contoso, Ltd."` is parsed as a single value even though it contains a comma.
 
 For complex entities, the fluent `EntityBuilder` keeps setup readable:
 
@@ -151,6 +175,170 @@ var account = new EntityBuilder("account")
 ```
 
 More patterns in the [Cookbook](cookbook.md).
+
+## CRUD Behavior Details
+
+### Primary ID Attribute Set on Create
+
+After `service.Create(entity)` returns, the primary ID attribute on the **passed-in `Entity` object**
+is automatically set to the new GUID:
+
+```csharp
+var entity = new Entity("account") { ["name"] = "Contoso" };
+var id = service.Create(entity);
+
+// entity["accountid"] is now equal to id
+Assert.Equal(id, entity.GetAttributeValue<Guid>("accountid"));
+```
+
+This mirrors real Dataverse behaviour and is useful when plugin code accesses `entity.Id` after
+calling `Create`.
+
+### `overriddencreatedon` — Historical Dates on Import
+
+If a record being created has the `overriddencreatedon` attribute set, that value is used as the
+`createdon` timestamp instead of the current clock reading. This allows you to seed historical data
+with accurate creation dates:
+
+```csharp
+var historicalDate = new DateTime(2024, 6, 1, 0, 0, 0, DateTimeKind.Utc);
+service.Create(new Entity("account")
+{
+    ["name"]              = "Contoso",
+    ["overriddencreatedon"] = historicalDate
+});
+
+var account = service.Retrieve("account", id, new ColumnSet("createdon"));
+Assert.Equal(historicalDate, account.GetAttributeValue<DateTime>("createdon"));
+```
+
+### Empty String Attribute Stripping
+
+Attribute values set to an empty string (`""`) are removed from the entity before storage — this is
+consistent with real Dataverse behaviour where empty strings are `null` at the platform level:
+
+```csharp
+service.Create(new Entity("account") { ["description"] = "" });
+var saved = service.Retrieve("account", id, new ColumnSet("description"));
+
+Assert.False(saved.Contains("description")); // attribute was stripped
+```
+
+This applies on both `Create` and `Update`.
+
+---
+
+## Status Transitions
+
+By default the fake accepts any `statecode`/`statuscode` combination in a `SetStateRequest`. You
+can restrict which transitions are valid using `RegisterStatusTransition`:
+
+```csharp
+var env = new FakeDataverseEnvironment();
+
+// Only allow: Active(0/1) → Inactive(1/2), and Inactive(1/2) → Active(0/1)
+env.RegisterStatusTransition("account", fromStateCode: 0, fromStatusCode: 1, toStateCode: 1, toStatusCode: 2);
+env.RegisterStatusTransition("account", fromStateCode: 1, fromStatusCode: 2, toStateCode: 0, toStatusCode: 1);
+
+var service = env.CreateOrganizationService();
+var id = service.Create(new Entity("account") { ["name"] = "Contoso" });
+
+// Valid transition — succeeds
+service.Execute(new SetStateRequest
+{
+    EntityMoniker = new EntityReference("account", id),
+    State         = new OptionSetValue(1),
+    Status        = new OptionSetValue(2)
+});
+
+// Invalid transition — throws FaultException
+Assert.Throws<FaultException<OrganizationServiceFault>>(() =>
+    service.Execute(new SetStateRequest
+    {
+        EntityMoniker = new EntityReference("account", id),
+        State         = new OptionSetValue(0),
+        Status        = new OptionSetValue(99) // not registered
+    }));
+```
+
+Once any transition is registered for an entity type, **all** transitions must be registered;
+unregistered combinations throw a fault.
+
+### Custom Default Status Codes
+
+Override the `statecode`/`statuscode` that are set automatically on `Create` when
+`AutoSetStateCode = true`:
+
+```csharp
+// Make new "incident" records start as "In Progress" (statecode=0, statuscode=2)
+// instead of the generic default (statecode=0, statuscode=1)
+env.RegisterDefaultStatusCode("incident", stateCode: 0, statusCode: 2);
+```
+
+---
+
+## Controlling the Clock
+
+### FakeClock — Advancing Time
+
+```csharp
+var clock = new FakeClock(new DateTime(2025, 1, 1, 0, 0, 0, DateTimeKind.Utc));
+var env = new FakeDataverseEnvironment();
+env.Clock = clock;
+
+var service = env.CreateOrganizationService();
+var id = service.Create(new Entity("account") { ["name"] = "Contoso" });
+
+// Advance by 1 day
+clock.Advance(TimeSpan.FromDays(1));
+service.Update(new Entity("account", id) { ["name"] = "Contoso Corp" });
+
+var account = service.Retrieve("account", id, new ColumnSet("createdon", "modifiedon"));
+Assert.Equal(new DateTime(2025, 1, 1, 0, 0, 0, DateTimeKind.Utc), account.GetAttributeValue<DateTime>("createdon"));
+Assert.Equal(new DateTime(2025, 1, 2, 0, 0, 0, DateTimeKind.Utc), account.GetAttributeValue<DateTime>("modifiedon"));
+```
+
+### FakeClock.Set — Jump to a Specific Time
+
+`Set()` mutates the existing clock instance. This is useful when a helper already holds a
+reference to the clock and you want to jump to a specific point in time rather than advance
+incrementally:
+
+```csharp
+var clock = new FakeClock();
+env.Clock = clock;
+
+clock.Set(new DateTime(2030, 12, 31, 23, 59, 59, DateTimeKind.Utc));
+// env.Clock.UtcNow is now 2030-12-31 23:59:59 UTC
+```
+
+Using `clock.Set()` is equivalent to assigning a new `FakeClock` value to `env.Clock` _except_
+that it preserves the reference — any code that captured `env.Clock` before the `Set()` call
+also sees the update.
+
+---
+
+## Resetting the Environment
+
+`env.Reset()` wipes **all data** from the in-memory store (entities and binary attributes). It does
+**not** clear metadata registrations, pipeline steps, or security role assignments:
+
+```csharp
+env.Reset();
+// All records gone; metadata, pipeline, and security still intact.
+```
+
+For per-test isolation, prefer `env.Scope()` (auto-rollback) or `env.TakeSnapshot()` /
+`env.RestoreSnapshot()` — these are lighter-weight and preserve the starting state. Use `Reset()`
+only when you want a completely clean slate between test classes or test suites.
+
+| Method | What is rolled back | Registration state |
+|---|---|---|
+| `env.Scope()` | All data (entities + binary) since snapshot | Unchanged |
+| `env.RestoreSnapshot(snap)` | All data (entities + binary) to save-point | Unchanged |
+| `env.Reset()` | All data (entities + binary) — no restore point | Unchanged |
+
+---
 
 ## Test Isolation
 
@@ -208,6 +396,7 @@ Detailed topic guides:
 - [Calculated & Rollup Fields](calculated-rollup-fields.md)
 - [Currency & Exchange Rates](currency-exchange-rates.md)
 - [Binary & File Operations](binary-file-operations.md)
+- [Solution-Aware Entities](solution-aware-entities.md)
 - [Performance & Indexing](performance-indexing.md)
 - [Assertion Adapters](assertion-adapters.md)
 - [Cookbook](cookbook.md)

@@ -9,6 +9,14 @@ namespace Fake4Dataverse.Handlers
     /// Handles <see cref="RetrievePrincipalAccessRequest"/> by returning the effective access rights
     /// a principal has on a record (from ownership + sharing + roles).
     /// </summary>
+    /// <remarks>
+    /// <para><strong>Fidelity:</strong> Full</para>
+    /// <para>Computes effective access rights by combining ownership, team membership, and explicit sharing grants via <c>SecurityManager.RetrievePrincipalAccess</c>. Returns <c>AccessRights.None</c> when no rights are found.</para>
+    /// <para><strong>Configuration:</strong></para>
+    /// <list type="bullet">
+    ///   <item><description><see cref="FakeOrganizationServiceOptions.EnforceSecurityRoles"/> — security computations are only meaningful when security enforcement is enabled.</description></item>
+    /// </list>
+    /// </remarks>
     internal sealed class RetrievePrincipalAccessRequestHandler : IOrganizationRequestHandler
     {
         private readonly Security.SecurityManager _security;

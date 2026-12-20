@@ -1,4 +1,5 @@
 using System;
+using Microsoft.Crm.Sdk.Messages;
 using Microsoft.Xrm.Sdk;
 using Microsoft.Xrm.Sdk.Query;
 using Xunit;
@@ -153,6 +154,35 @@ namespace Fake4Dataverse.Tests
             var env = new FakeDataverseEnvironment();
             Assert.Throws<ArgumentOutOfRangeException>(() => env.Currency.SetExchangeRate(Guid.NewGuid(), 0m));
             Assert.Throws<ArgumentOutOfRangeException>(() => env.Currency.SetExchangeRate(Guid.NewGuid(), -1m));
+        }
+
+        [Fact]
+        public void RetrieveExchangeRate_ReturnsConfiguredRate()
+        {
+            var env = new FakeDataverseEnvironment();
+            var service = env.CreateOrganizationService();
+            env.Currency.SetExchangeRate(EurCurrencyId, 0.85m);
+
+            var response = (RetrieveExchangeRateResponse)service.Execute(new RetrieveExchangeRateRequest
+            {
+                TransactionCurrencyId = EurCurrencyId
+            });
+
+            Assert.Equal(0.85m, response.ExchangeRate);
+        }
+
+        [Fact]
+        public void RetrieveExchangeRate_UnknownCurrency_ReturnsOne()
+        {
+            var env = new FakeDataverseEnvironment();
+            var service = env.CreateOrganizationService();
+
+            var response = (RetrieveExchangeRateResponse)service.Execute(new RetrieveExchangeRateRequest
+            {
+                TransactionCurrencyId = Guid.NewGuid()
+            });
+
+            Assert.Equal(1.0m, response.ExchangeRate);
         }
     }
 }

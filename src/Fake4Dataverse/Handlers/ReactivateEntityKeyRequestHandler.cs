@@ -3,6 +3,14 @@ using Microsoft.Xrm.Sdk.Messages;
 
 namespace Fake4Dataverse.Handlers
 {
+    /// <summary>
+    /// Handles <see cref="ReactivateEntityKeyRequest"/> by reactivating an entity key index that has been suspended.
+    /// </summary>
+    /// <remarks>
+    /// <para><strong>Fidelity:</strong> Stub</para>
+    /// <para>Validates the key exists in metadata and returns a success response. In-memory alternate keys are always active; there is no suspended state to reactivate.</para>
+    /// <para><strong>Configuration:</strong> None — behavior is unconditional.</para>
+    /// </remarks>
     internal sealed class ReactivateEntityKeyRequestHandler : IOrganizationRequestHandler
     {
         public bool CanHandle(OrganizationRequest request) =>

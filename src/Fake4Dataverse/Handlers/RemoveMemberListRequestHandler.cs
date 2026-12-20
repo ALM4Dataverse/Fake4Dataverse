@@ -8,6 +8,11 @@ namespace Fake4Dataverse.Handlers
     /// <summary>
     /// Handles <see cref="RemoveMemberListRequest"/> by removing listmember association records.
     /// </summary>
+    /// <remarks>
+    /// <para><strong>Fidelity:</strong> Partial</para>
+    /// <para>Removes the <c>listmember</c> association record matching the specified member. Does not validate list type or membership state before removal.</para>
+    /// <para><strong>Configuration:</strong> None — behavior is unconditional.</para>
+    /// </remarks>
     internal sealed class RemoveMemberListRequestHandler : IOrganizationRequestHandler
     {
         public bool CanHandle(OrganizationRequest request) =>

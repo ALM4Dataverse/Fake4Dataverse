@@ -5,8 +5,13 @@ using Microsoft.Xrm.Sdk.Messages;
 namespace Fake4Dataverse.Handlers
 {
     /// <summary>
-    /// Handles UpsertMultiple requests by delegating each entity to an individual UpsertRequest.
+    /// Handles <c>UpsertMultipleRequest</c> by delegating each entity to an individual <see cref="UpsertRequest"/>.
     /// </summary>
+    /// <remarks>
+    /// <para><strong>Fidelity:</strong> Full</para>
+    /// <para>Iterates <c>Targets</c> and dispatches each as an <see cref="UpsertRequest"/>; supports alternate-key upsert per record.</para>
+    /// <para><strong>Configuration:</strong> All options apply per record, identical to <see cref="UpsertRequest"/> processing.</para>
+    /// </remarks>
     internal sealed class UpsertMultipleRequestHandler : IOrganizationRequestHandler
     {
         public bool CanHandle(OrganizationRequest request) =>

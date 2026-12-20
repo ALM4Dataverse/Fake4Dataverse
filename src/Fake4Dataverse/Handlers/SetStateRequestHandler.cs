@@ -8,6 +8,14 @@ namespace Fake4Dataverse.Handlers
     /// <summary>
     /// Handles <see cref="SetStateRequest"/> by updating statecode and statuscode on the target entity.
     /// </summary>
+    /// <remarks>
+    /// <para><strong>Fidelity:</strong> Full</para>
+    /// <para>Sets <c>statecode</c> and <c>statuscode</c> on the target record; validates the transition against rules registered via <c>env.RegisterStateTransition(...)</c>. When no transitions are registered, all transitions are permitted (permissive default).</para>
+    /// <para><strong>Configuration:</strong></para>
+    /// <list type="bullet">
+    ///   <item><description><see cref="FakeOrganizationServiceOptions.AutoSetVersionNumber"/> — <c>versionnumber</c> is incremented on the underlying update when <see langword="true"/> (default).</description></item>
+    /// </list>
+    /// </remarks>
     internal sealed class SetStateRequestHandler : IOrganizationRequestHandler
     {
         public bool CanHandle(OrganizationRequest request) =>

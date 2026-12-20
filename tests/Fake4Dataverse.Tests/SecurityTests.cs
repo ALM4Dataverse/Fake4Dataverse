@@ -674,5 +674,60 @@ namespace Fake4Dataverse.Tests
             Assert.Throws<FaultException<OrganizationServiceFault>>(() =>
                 service.Create(new Entity("account") { ["name"] = "ShouldFail" }));
         }
+
+        [Fact]
+        public void RetrieveSharedPrincipalsAndAccess_ReturnsSharedPrincipals()
+        {
+            var env = new FakeDataverseEnvironment();
+            var service = env.CreateOrganizationService();
+            var accountId = service.Create(new Entity("account") { ["name"] = "Shared" });
+
+            var userId1 = Guid.NewGuid();
+            var userId2 = Guid.NewGuid();
+            service.Execute(new GrantAccessRequest
+            {
+                Target = new EntityReference("account", accountId),
+                PrincipalAccess = new PrincipalAccess
+                {
+                    Principal = new EntityReference("systemuser", userId1),
+                    AccessMask = AccessRights.ReadAccess | AccessRights.WriteAccess
+                }
+            });
+            service.Execute(new GrantAccessRequest
+            {
+                Target = new EntityReference("account", accountId),
+                PrincipalAccess = new PrincipalAccess
+                {
+                    Principal = new EntityReference("systemuser", userId2),
+                    AccessMask = AccessRights.ReadAccess
+                }
+            });
+
+            var request = new OrganizationRequest("RetrieveSharedPrincipalsAndAccess");
+            request["Target"] = new EntityReference("account", accountId);
+            var response = service.Execute(request);
+            var principals = (PrincipalAccess[])response["PrincipalAccesses"];
+
+            Assert.Equal(2, principals.Length);
+        }
+
+        [Fact]
+        public void RetrieveUserPrivileges_ReturnsAssignedRolePrivileges()
+        {
+            var env = new FakeDataverseEnvironment();
+            var service = env.CreateOrganizationService();
+
+            var userId = service.CallerId;
+            var role = new SecurityRole("Sales")
+                .AddPrivilege("*", PrivilegeType.Read, PrivilegeDepth.Organization);
+            env.Security.AssignRole(userId, role);
+
+            var request = new OrganizationRequest("RetrieveUserPrivileges");
+            request["UserId"] = userId;
+            var response = service.Execute(request);
+            var privileges = (RolePrivilege[])response["RolePrivileges"];
+
+            Assert.NotEmpty(privileges);
+        }
     }
 }

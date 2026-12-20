@@ -461,6 +461,97 @@ join types throw `NotSupportedException`, and paging / `NoLock` are not emitted.
 
 ---
 
+## Formatted Values
+
+Every `Retrieve` and `RetrieveMultiple` response automatically populates `FormattedValues` for
+well-known column types. Pre-existing formatted values on an entity are never overwritten —
+your own values take priority.
+
+| Attribute type | Format applied |
+|---|---|
+| `OptionSetValue` | Integer value as string, e.g. `"0"` |
+| `Money` | `"#,##0.00"` format, e.g. `"1,500,000.00"` |
+| `bool` | `"Yes"` or `"No"` |
+| `DateTime` | `"M/d/yyyy h:mm tt"` format, e.g. `"4/12/2026 3:30 PM"` |
+
+```csharp
+var id = service.Create(new Entity("account")
+{
+    ["name"]       = "Contoso",
+    ["revenue"]    = new Money(1500000m),
+    ["statecode"]  = new OptionSetValue(0),
+    ["createdon"]  = new DateTime(2026, 4, 12, 15, 30, 0, DateTimeKind.Utc)
+});
+
+var account = service.Retrieve("account", id, new ColumnSet(true));
+
+Assert.Equal("1,500,000.00", account.FormattedValues["revenue"]);
+Assert.Equal("0",            account.FormattedValues["statecode"]);
+Assert.Equal("4/12/2026 3:30 PM", account.FormattedValues["createdon"]);
+```
+
+### Formatted Values on Aliased Columns
+
+Aliased columns returned from `LinkEntity` joins and FetchXml aggregates also receive
+auto-formatted values. The formatted value key matches the alias:
+
+```csharp
+var fetchXml = @"
+<fetch>
+  <entity name='account'>
+    <attribute name='name' />
+    <link-entity name='contact' from='accountid' to='accountid' alias='c'>
+      <attribute name='revenue' />
+    </link-entity>
+  </entity>
+</fetch>";
+
+var results = service.RetrieveMultiple(new FetchExpression(fetchXml));
+var row = results.Entities[0];
+
+// Aliased column formatted value is keyed by the alias
+string? formattedRevenue = row.FormattedValues["c.revenue"]; // e.g., "50,000.00"
+```
+
+---
+
+## Saved Queries
+
+`service.ExecuteSavedQuery(Guid queryId)` executes a `userquery` or `savedquery` record that
+has been seeded into the fake. It reads the record's `fetchxml` attribute and evaluates it via
+`RetrieveMultiple(new FetchExpression(...))`.
+
+```csharp
+// Seed a saved query
+var queryId = service.Create(new Entity("savedquery")
+{
+    ["name"]     = "Active Accounts",
+    ["fetchxml"] = @"
+<fetch>
+  <entity name='account'>
+    <attribute name='name' />
+    <filter>
+      <condition attribute='statecode' operator='eq' value='0' />
+    </filter>
+  </entity>
+</fetch>"
+});
+
+// Seed some data
+service.Create(new Entity("account") { ["name"] = "Contoso", ["statecode"] = new OptionSetValue(0) });
+service.Create(new Entity("account") { ["name"] = "Inactive Co", ["statecode"] = new OptionSetValue(1) });
+
+// Execute via saved query ID
+EntityCollection results = service.ExecuteSavedQuery(queryId);
+
+Assert.Single(results.Entities);
+Assert.Equal("Contoso", results.Entities[0]["name"]);
+```
+
+The method looks for the record first in `userquery` and then in `savedquery` entity stores.
+
+---
+
 ## Performance Tips
 
 1. **Use `AttributeIndex`** for frequently filtered columns. Indexes turn full table scans into hash lookups.

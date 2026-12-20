@@ -7,6 +7,11 @@ namespace Fake4Dataverse.Handlers
     /// Handles <see cref="OrganizationRequest"/> messages by matching on <see cref="OrganizationRequest.RequestName"/>.
     /// Used to simulate custom API endpoints.
     /// </summary>
+    /// <remarks>
+    /// <para><strong>Fidelity:</strong> Full for custom-registered behaviors</para>
+    /// <para>The delegate passed to the constructor is called with the request and service. Unregistered request names are not handled.</para>
+    /// <para><strong>Configuration:</strong> None — the delegate is invoked unconditionally.</para>
+    /// </remarks>
     internal sealed class CustomApiRequestHandler : IOrganizationRequestHandler
     {
         private readonly string _requestName;

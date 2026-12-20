@@ -35,18 +35,20 @@ namespace Fake4Dataverse.Tests
         {
             var env = new FakeDataverseEnvironment();
             var service = env.CreateOrganizationService();
-            var templateId = service.Create(new Entity("template") { ["subject"] = "Welcome {!contact:fullname;}", ["body"] = "Hello!" });
+            var templateId = service.Create(new Entity("template") { ["subject"] = "Welcome {!contact:fullname;}", ["body"] = "Hello {!contact:fullname;}!" });
             var contactId = service.Create(new Entity("contact") { ["fullname"] = "John Doe" });
 
-            var request = new OrganizationRequest("InstantiateTemplate");
-            request["TemplateId"] = templateId;
-            request["ObjectId"] = contactId;
-            request["ObjectType"] = "contact";
+            var response = (InstantiateTemplateResponse)service.Execute(new InstantiateTemplateRequest
+            {
+                TemplateId = templateId,
+                ObjectId = contactId,
+                ObjectType = "contact"
+            });
 
-            var response = service.Execute(request);
             var collection = (EntityCollection)response["EntityCollection"];
             Assert.Single(collection.Entities);
-            Assert.NotNull(collection.Entities[0].GetAttributeValue<string>("subject"));
+            Assert.Equal("Welcome John Doe", collection.Entities[0].GetAttributeValue<string>("subject"));
+            Assert.Equal("Hello John Doe!", collection.Entities[0].GetAttributeValue<string>("description"));
         }
 
         [Fact]
@@ -54,17 +56,25 @@ namespace Fake4Dataverse.Tests
         {
             var env = new FakeDataverseEnvironment();
             var service = env.CreateOrganizationService();
-            var templateId = service.Create(new Entity("template") { ["subject"] = "Welcome" });
-            var contactId = service.Create(new Entity("contact") { ["fullname"] = "Test" });
+            var templateId = service.Create(new Entity("template") { ["subject"] = "Welcome {!contact:fullname;}", ["body"] = "Body {!contact:fullname;}" });
+            var contactId = service.Create(new Entity("contact") { ["fullname"] = "Test User" });
 
-            var request = new OrganizationRequest("SendEmailFromTemplate");
-            request["TemplateId"] = templateId;
-            request["RegardingId"] = contactId;
-            request["RegardingType"] = "contact";
+            var response = (SendEmailFromTemplateResponse)service.Execute(new SendEmailFromTemplateRequest
+            {
+                TemplateId = templateId,
+                RegardingId = contactId,
+                RegardingType = "contact",
+                Target = new Entity("email")
+            });
 
-            var response = service.Execute(request);
             var emailId = (Guid)response["Id"];
             Assert.NotEqual(Guid.Empty, emailId);
+
+            var email = service.Retrieve("email", emailId, new ColumnSet("subject", "description", "statecode", "statuscode"));
+            Assert.Equal("Welcome Test User", email.GetAttributeValue<string>("subject"));
+            Assert.Equal("Body Test User", email.GetAttributeValue<string>("description"));
+            Assert.Equal(1, email.GetAttributeValue<OptionSetValue>("statecode").Value);
+            Assert.Equal(3, email.GetAttributeValue<OptionSetValue>("statuscode").Value);
         }
 
         [Fact]
@@ -145,6 +155,150 @@ namespace Fake4Dataverse.Tests
             Assert.NotNull(stored);
             Assert.Equal(10, stored!.Length);
             Assert.Equal(new byte[] { 1, 2, 3, 4, 5, 6, 7, 8, 9, 10 }, stored);
+        }
+
+        [Fact]
+        public void DownloadBlock_ReturnsUploadedFileData()
+        {
+            var env = new FakeDataverseEnvironment();
+            var service = env.CreateOrganizationService();
+            var recordId = service.Create(new Entity("annotation") { ["subject"] = "Test" });
+            var fileData = new byte[] { 42, 43, 44, 45 };
+            env.SetBinaryAttribute("annotation", recordId, "documentbody", fileData);
+
+            var request = new OrganizationRequest("DownloadBlock");
+            request["Target"] = new EntityReference("annotation", recordId);
+            request["FileAttributeName"] = "documentbody";
+            var response = service.Execute(request);
+            var data = (byte[])response["Data"];
+
+            Assert.Equal(fileData, data);
+        }
+
+        [Fact]
+        public void DeleteFile_RemovesBinaryData()
+        {
+            var env = new FakeDataverseEnvironment();
+            var service = env.CreateOrganizationService();
+            var recordId = service.Create(new Entity("annotation") { ["subject"] = "Test" });
+            env.SetBinaryAttribute("annotation", recordId, "documentbody", new byte[] { 1, 2, 3 });
+
+            var request = new OrganizationRequest("DeleteFile");
+            request["Target"] = new EntityReference("annotation", recordId);
+            request["FileAttributeName"] = "documentbody";
+            service.Execute(request);
+
+            var data = env.GetBinaryAttribute("annotation", recordId, "documentbody");
+            Assert.Null(data);
+        }
+
+        [Fact]
+        public void SendFax_MarksFaxAsSent()
+        {
+            var env = new FakeDataverseEnvironment();
+            var service = env.CreateOrganizationService();
+            var faxId = service.Create(new Entity("fax") { ["subject"] = "Test Fax" });
+
+            service.Execute(new SendFaxRequest { FaxId = faxId });
+
+            var fax = service.Retrieve("fax", faxId, new ColumnSet("statecode", "statuscode"));
+            Assert.Equal(1, fax.GetAttributeValue<OptionSetValue>("statecode").Value);
+            Assert.Equal(3, fax.GetAttributeValue<OptionSetValue>("statuscode").Value);
+        }
+
+        [Fact]
+        public void SendTemplate_CreatesEmailRecord()
+        {
+            var env = new FakeDataverseEnvironment();
+            var service = env.CreateOrganizationService();
+            var senderId = service.Create(new Entity("systemuser") { ["fullname"] = "Sender" });
+            var contactId = service.Create(new Entity("contact") { ["fullname"] = "Template Contact" });
+            var templateId = service.Create(new Entity("template")
+            {
+                ["subject"] = "Hello {!contact:fullname;}",
+                ["body"] = "Regarding {!contact:fullname;}"
+            });
+
+            service.Execute(new SendTemplateRequest
+            {
+                TemplateId = templateId,
+                RegardingId = contactId,
+                RegardingType = "contact",
+                RecipientIds = new[] { contactId },
+                RecipientType = "contact",
+                Sender = new EntityReference("systemuser", senderId)
+            });
+
+            var emails = service.RetrieveMultiple(new QueryExpression("email") { ColumnSet = new ColumnSet(true) });
+            Assert.Single(emails.Entities);
+            Assert.Equal("Hello Template Contact", emails.Entities[0].GetAttributeValue<string>("subject"));
+            Assert.Equal("Regarding Template Contact", emails.Entities[0].GetAttributeValue<string>("description"));
+            Assert.Equal(1, emails.Entities[0].GetAttributeValue<OptionSetValue>("statecode").Value);
+            Assert.Equal(3, emails.Entities[0].GetAttributeValue<OptionSetValue>("statuscode").Value);
+            Assert.Single(emails.Entities[0].GetAttributeValue<EntityCollection>("to").Entities);
+            Assert.Single(emails.Entities[0].GetAttributeValue<EntityCollection>("from").Entities);
+        }
+
+        [Fact]
+        public void BackgroundSendEmail_MarksEmailAsSent()
+        {
+            var env = new FakeDataverseEnvironment();
+            var service = env.CreateOrganizationService();
+            var emailId = service.Create(new Entity("email") { ["subject"] = "Background Email" });
+
+            var request = new OrganizationRequest("BackgroundSendEmail");
+            request["EntityId"] = emailId;
+            var response = service.Execute(request);
+
+            var asyncOperationId = (Guid)response["EntityId"];
+            Assert.NotEqual(Guid.Empty, asyncOperationId);
+            var email = service.Retrieve("email", emailId, new ColumnSet("statecode"));
+            Assert.Equal(1, email.GetAttributeValue<OptionSetValue>("statecode").Value);
+
+            var asyncOperation = service.Retrieve("asyncoperation", asyncOperationId, new ColumnSet("name", "message"));
+            Assert.Equal("Background Send Email", asyncOperation.GetAttributeValue<string>("name"));
+            Assert.Equal("BackgroundSendEmail", asyncOperation.GetAttributeValue<string>("message"));
+        }
+
+        [Fact]
+        public void GetTrackingTokenEmail_ReturnsToken()
+        {
+            var env = new FakeDataverseEnvironment();
+            var service = env.CreateOrganizationService();
+
+            var request = new OrganizationRequest("GetTrackingTokenEmail");
+            var response = service.Execute(request);
+
+            var token = (string)response["TrackingToken"];
+            Assert.StartsWith("CRM:", token);
+        }
+
+        [Fact]
+        public void CheckIncomingEmail_ReturnsTrue()
+        {
+            var env = new FakeDataverseEnvironment();
+            var service = env.CreateOrganizationService();
+
+            var request = new OrganizationRequest("CheckIncomingEmail");
+            request["MessageId"] = "test@example.com";
+            request["Subject"] = "Test";
+            var response = service.Execute(request);
+
+            Assert.True((bool)response["ShouldDeliver"]);
+        }
+
+        [Fact]
+        public void CheckPromoteEmail_ReturnsTrue()
+        {
+            var env = new FakeDataverseEnvironment();
+            var service = env.CreateOrganizationService();
+
+            var request = new OrganizationRequest("CheckPromoteEmail");
+            request["MessageId"] = "test@example.com";
+            request["Subject"] = "Test";
+            var response = service.Execute(request);
+
+            Assert.True((bool)response["ShouldPromote"]);
         }
     }
 }

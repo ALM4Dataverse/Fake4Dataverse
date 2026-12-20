@@ -5,6 +5,14 @@ using Microsoft.Xrm.Sdk.Metadata;
 
 namespace Fake4Dataverse.Handlers
 {
+    /// <summary>
+    /// Handles <see cref="RetrieveRelationshipRequest"/> by retrieving a 1:N or N:N relationship metadata definition from the in-memory metadata store by schema name.
+    /// </summary>
+    /// <remarks>
+    /// <para><strong>Fidelity:</strong> Partial</para>
+    /// <para>Returns the relationship metadata registered via <c>env.RegisterRelationship(...)</c> or <c>CreateOneToManyRequest</c>/<c>CreateManyToManyRequest</c>. Throws <c>FaultException</c> if not registered.</para>
+    /// <para><strong>Configuration:</strong> None — returns whatever is in the in-memory metadata store.</para>
+    /// </remarks>
     internal sealed class RetrieveRelationshipRequestHandler : IOrganizationRequestHandler
     {
         public bool CanHandle(OrganizationRequest request) =>

@@ -7,6 +7,14 @@ namespace Fake4Dataverse.Handlers
     /// <summary>
     /// Handles Merge requests by copying update content to the target and deactivating the subordinate.
     /// </summary>
+    /// <remarks>
+    /// <para><strong>Fidelity:</strong> Partial</para>
+    /// <para>Applies <c>UpdateContent</c> attributes to the target, then deactivates the subordinate record (sets <c>statecode=1</c>, <c>statuscode=2</c>). Does not replicate child record re-parenting, duplicate detection suppression, or the full Dataverse merge pipeline.</para>
+    /// <para><strong>Configuration:</strong></para>
+    /// <list type="bullet">
+    ///   <item><description><see cref="FakeOrganizationServiceOptions.AutoSetStateCode"/> — used when deactivating the subordinate.</description></item>
+    /// </list>
+    /// </remarks>
     internal sealed class MergeRequestHandler : IOrganizationRequestHandler
     {
         public bool CanHandle(OrganizationRequest request) =>

@@ -132,7 +132,7 @@ Options are environment-level only — no per-session override.
 - Matrix: `ubuntu-latest` × `windows-latest`
 - Triggers: push to `main`, version tags (`v*`), PRs to `main`
 - Steps: Restore → Build (Release) → Test → Pack & Publish (tag only)
-- NuGet package: published to nuget.org on version tags
+- NuGet package: published to nuget.org on version tags via Trusted Publishing (`NuGet/login@v1`, user `rnwood`); the pack job runs in the `nuget-publish` GitHub Environment, whose name must match the Environment value on the nuget.org Trusted Publishing policy
 
 ---
 

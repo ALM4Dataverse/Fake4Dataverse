@@ -5,6 +5,17 @@ using Microsoft.Xrm.Sdk.Metadata;
 
 namespace Fake4Dataverse.Handlers
 {
+    /// <summary>
+    /// Handles <see cref="GetValidReferencedEntitiesRequest"/> — returns entity names that can be the primary (referenced) side of a 1:N relationship with the specified entity.
+    /// </summary>
+    /// <remarks>
+    /// <para><strong>Fidelity:</strong> Partial</para>
+    /// <para>Returns all registered entity names regardless of relationship constraints. Real Dataverse restricts based on entity capabilities.</para>
+    /// <para><strong>Configuration:</strong></para>
+    /// <list type="bullet">
+    ///   <item><description><see cref="FakeOrganizationServiceOptions.ValidateWithMetadata"/> — when <see langword="false"/> (default), returns an empty collection.</description></item>
+    /// </list>
+    /// </remarks>
     internal sealed class GetValidReferencedEntitiesRequestHandler : IOrganizationRequestHandler
     {
         public bool CanHandle(OrganizationRequest request) =>

@@ -6,6 +6,14 @@ using Microsoft.Xrm.Sdk.Metadata;
 
 namespace Fake4Dataverse.Handlers
 {
+    /// <summary>
+    /// Handles <see cref="CreateCustomerRelationshipsRequest"/> — creates 1:N relationship metadata entries for the specified customer (account and contact) relationships.
+    /// </summary>
+    /// <remarks>
+    /// <para><strong>Fidelity:</strong> Partial</para>
+    /// <para>Stores the relationship metadata definitions; cascade behavior and lookup attribute metadata are registered. Physical polymorphic constraint enforcement is not replicated.</para>
+    /// <para><strong>Configuration:</strong> None — metadata registration is unconditional.</para>
+    /// </remarks>
     internal sealed class CreateCustomerRelationshipsRequestHandler : IOrganizationRequestHandler
     {
         public bool CanHandle(OrganizationRequest request) =>

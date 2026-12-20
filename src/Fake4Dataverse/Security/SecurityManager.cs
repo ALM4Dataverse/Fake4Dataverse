@@ -85,8 +85,11 @@ namespace Fake4Dataverse.Security
             if (ownerId.HasValue && ownerId.Value == userId)
                 return;
 
-            // Check role-based privileges (user + team roles)
-            if (HasPrivilegeViaRolesOrTeams(userId, entityName, privilege))
+            // Check role-based privileges considering depth.
+            // User-depth only allows access to own records (already checked above).
+            // BusinessUnit and Organization depth grant access to non-owned records.
+            var maxDepth = GetMaxDepthForPrivilege(userId, entityName, privilege);
+            if (maxDepth >= PrivilegeDepth.BusinessUnit)
                 return;
 
             // Check sharing table
@@ -246,15 +249,54 @@ namespace Fake4Dataverse.Security
             _sharingTable.Clear();
         }
 
+        /// <summary>
+        /// Returns whether the specified user can access a record for the given privilege,
+        /// considering role depth, ownership, and sharing.
+        /// </summary>
+        internal bool CanAccessRecord(Guid userId, string entityName, Guid entityId, PrivilegeType privilege, Guid? ownerId)
+        {
+            if (!EnforceSecurityRoles) return true;
+
+            // Owner always has access
+            if (ownerId.HasValue && ownerId.Value == userId)
+                return true;
+
+            // Organization or BusinessUnit depth grants access to non-owned records
+            var maxDepth = GetMaxDepthForPrivilege(userId, entityName, privilege);
+            if (maxDepth >= PrivilegeDepth.BusinessUnit)
+                return true;
+
+            // Check sharing table
+            if (_sharingTable.TryGetValue((entityName, entityId, userId), out var sharedRights))
+            {
+                var requiredRight = MapPrivilegeToAccessRights(privilege);
+                if (requiredRight != AccessRights.None && (sharedRights & requiredRight) == requiredRight)
+                    return true;
+            }
+
+            return false;
+        }
+
         private bool HasPrivilegeViaRolesOrTeams(Guid userId, string entityName, PrivilegeType privilege)
         {
+            return GetMaxDepthForPrivilege(userId, entityName, privilege) != PrivilegeDepth.None;
+        }
+
+        /// <summary>
+        /// Returns the maximum privilege depth a user has for a given entity and privilege type,
+        /// considering both direct roles and team roles.
+        /// </summary>
+        internal PrivilegeDepth GetMaxDepthForPrivilege(Guid userId, string entityName, PrivilegeType privilege)
+        {
+            var maxDepth = PrivilegeDepth.None;
+
             // Check user's own roles
             if (_userRoles.TryGetValue(userId, out var roles))
             {
                 foreach (var role in roles)
                 {
-                    if (role.GetDepth(entityName, privilege) != PrivilegeDepth.None)
-                        return true;
+                    var depth = role.GetDepth(entityName, privilege);
+                    if (depth > maxDepth) maxDepth = depth;
                 }
             }
 
@@ -265,13 +307,61 @@ namespace Fake4Dataverse.Security
                 {
                     foreach (var role in teamRoles)
                     {
-                        if (role.GetDepth(entityName, privilege) != PrivilegeDepth.None)
-                            return true;
+                        var depth = role.GetDepth(entityName, privilege);
+                        if (depth > maxDepth) maxDepth = depth;
                     }
                 }
             }
 
-            return false;
+            return maxDepth;
+        }
+
+        /// <summary>
+        /// Returns all principals and their shared access rights for a specific record.
+        /// </summary>
+        /// <param name="entityName">The entity logical name.</param>
+        /// <param name="entityId">The record ID.</param>
+        /// <returns>A list of (PrincipalId, AccessRights) tuples.</returns>
+        internal List<(Guid PrincipalId, AccessRights Rights)> GetSharedPrincipalsAndAccess(string entityName, Guid entityId)
+        {
+            var result = new List<(Guid, AccessRights)>();
+            foreach (var kvp in _sharingTable)
+            {
+                if (string.Equals(kvp.Key.EntityName, entityName, StringComparison.OrdinalIgnoreCase) && kvp.Key.EntityId == entityId)
+                    result.Add((kvp.Key.PrincipalId, kvp.Value));
+            }
+            return result;
+        }
+
+        /// <summary>
+        /// Returns all roles assigned to a user, including roles inherited from team membership.
+        /// </summary>
+        /// <param name="userId">The user's ID.</param>
+        /// <returns>A list of security roles.</returns>
+        internal IReadOnlyList<SecurityRole> GetEffectiveRoles(Guid userId)
+        {
+            var roles = new List<SecurityRole>();
+            if (_userRoles.TryGetValue(userId, out var directRoles))
+                roles.AddRange(directRoles);
+
+            foreach (var team in _teamMembers)
+            {
+                if (team.Value.Contains(userId) && _teamRoles.TryGetValue(team.Key, out var teamRoles))
+                    roles.AddRange(teamRoles);
+            }
+            return roles;
+        }
+
+        /// <summary>
+        /// Returns the set of team member user IDs for a given team.
+        /// </summary>
+        /// <param name="teamId">The team's ID.</param>
+        /// <returns>An enumerable of user IDs, or empty if the team has no members.</returns>
+        internal IEnumerable<Guid> GetTeamMembers(Guid teamId)
+        {
+            if (_teamMembers.TryGetValue(teamId, out var members))
+                return members;
+            return Array.Empty<Guid>();
         }
 
         private static AccessRights MapPrivilegeToAccessRights(PrivilegeType privilege)

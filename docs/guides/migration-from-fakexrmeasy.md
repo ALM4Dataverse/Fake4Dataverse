@@ -10,7 +10,7 @@ For a detailed feature comparison, see [Feature Comparison](../reference/compari
 |---|---|---|
 | Target frameworks | .NET Framework / .NET 6 | .NET Framework 4.6.2 + .NET 10 |
 | License | Commercial (v2+) | MIT |
-| Thread safety | Limited | Full (`ReaderWriterLockSlim` + `ConcurrentDictionary`) |
+| Thread safety | Limited | Full (thread-safe reads and writes) |
 | Pipeline hooks | Basic | Pre-validation / Pre-op / Post-op |
 | Security simulation | No | Roles, privileges, sharing, BU scoping |
 | Metadata validation | Limited | Full entity/attribute metadata with validation |

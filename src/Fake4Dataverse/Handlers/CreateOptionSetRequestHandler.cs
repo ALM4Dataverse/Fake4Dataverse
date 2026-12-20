@@ -6,6 +6,14 @@ using Microsoft.Xrm.Sdk.Metadata;
 
 namespace Fake4Dataverse.Handlers
 {
+    /// <summary>
+    /// Handles <see cref="CreateOptionSetRequest"/> — registers a global (shared) option set metadata definition in the in-memory metadata store.
+    /// </summary>
+    /// <remarks>
+    /// <para><strong>Fidelity:</strong> Partial</para>
+    /// <para>Stores the <see cref="OptionSetMetadataBase"/> for retrieval; does not enforce option value uniqueness across the organization.</para>
+    /// <para><strong>Configuration:</strong> None — metadata registration is unconditional.</para>
+    /// </remarks>
     internal sealed class CreateOptionSetRequestHandler : IOrganizationRequestHandler
     {
         public bool CanHandle(OrganizationRequest request) =>
