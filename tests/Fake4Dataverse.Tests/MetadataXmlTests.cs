@@ -201,9 +201,12 @@ namespace Fake4Dataverse.Tests
 
             var id = service.Create(new Entity("webresource") { ["name"] = "test.js" });
 
-            // Should NOT appear in regular Retrieve (it's unpublished).
-            Assert.Throws<System.ServiceModel.FaultException<Microsoft.Xrm.Sdk.OrganizationServiceFault>>(
-                () => service.Retrieve("webresource", id, new Microsoft.Xrm.Sdk.Query.ColumnSet(true)));
+            // Normal queries do not return it yet (it's unpublished), but single-record
+            // Retrieve falls back to the draft when no published version exists.
+            var publishedQuery = service.RetrieveMultiple(new Microsoft.Xrm.Sdk.Query.QueryExpression("webresource") { ColumnSet = new Microsoft.Xrm.Sdk.Query.ColumnSet(true) });
+            Assert.Empty(publishedQuery.Entities);
+            var fallbackRetrieved = service.Retrieve("webresource", id, new Microsoft.Xrm.Sdk.Query.ColumnSet(true));
+            Assert.Equal("test.js", fallbackRetrieved.GetAttributeValue<string>("name"));
 
             // Should appear in RetrieveUnpublished.
             var retrieveRequest = new OrganizationRequest("RetrieveUnpublished")
@@ -239,9 +242,10 @@ namespace Fake4Dataverse.Tests
 
             var id = service.Create(new Entity("webresource") { ["name"] = "app.js" });
 
-            // Unpublished; not visible via normal Retrieve.
-            Assert.Throws<System.ServiceModel.FaultException<Microsoft.Xrm.Sdk.OrganizationServiceFault>>(
-                () => service.Retrieve("webresource", id, new Microsoft.Xrm.Sdk.Query.ColumnSet(true)));
+            // Staged as unpublished, but single-record Retrieve falls back to the draft
+            // when no published version exists.
+            var retrieved = service.Retrieve("webresource", id, new Microsoft.Xrm.Sdk.Query.ColumnSet(true));
+            Assert.Equal("app.js", retrieved.GetAttributeValue<string>("name"));
         }
 
         // ── Attribute type coverage ──────────────────────────────────────────
